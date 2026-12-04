@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { href: "/jogos-do-fim-de-semana", label: "Fim de semana" },
   { href: "/jogos-no-youtube", label: "YouTube" },
   { href: "/jogos-na-disney-plus", label: "Disney+" },
+  { href: "/minha-maratona", label: "Minha Maratona" },
 ] as const;
 
 export function SiteShell({
