@@ -17,6 +17,7 @@ import {
 import type { Partida } from "@/lib/domain/types";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { MarkMatchButton } from "./MarkMatchButton";
+import { PushConsentBanner } from "./PushConsentBanner";
 
 interface MarathonBoardProps {
   upcomingMatches: Partida[];
@@ -51,6 +52,8 @@ export function MarathonBoard({
 
   return (
     <div className="space-y-6">
+      <PushConsentBanner markedCount={markedSet.size} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {(

@@ -18,6 +18,7 @@ import {
 import type { Partida, Plataforma } from "@/lib/domain/types";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { MarkMatchButton } from "./MarkMatchButton";
+import { PushConsentBanner } from "./PushConsentBanner";
 
 interface TodayScheduleBoardProps {
   matches: Partida[];
@@ -260,6 +261,8 @@ export function TodayScheduleBoard({
       )}
 
       {/* Barra de filtros da agenda */}
+      <PushConsentBanner markedCount={markedIds.length} />
+
       <section aria-label="Filtros da agenda" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
