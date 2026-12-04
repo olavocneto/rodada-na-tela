@@ -262,6 +262,10 @@ export function isMatchAvailableNow(match: Partida, now: Date = new Date()): boo
  * Resolves effective fixture fields by applying active manual overrides without mutating synced values,
  * and flags needsReview if the upstream synced value drifted from a previous sync while overridden (ADR-0003).
  */
+export function isSameInstant(a: string, b: string): boolean {
+  return new Date(a).getTime() === new Date(b).getTime();
+}
+
 export function resolveFixtureWithOverrides(params: {
   previousSyncedKickoffAt: string;
   previousSyncedStatus: SituacaoPartida;
@@ -282,14 +286,14 @@ export function resolveFixtureWithOverrides(params: {
 
   const kickoffDrifted =
     Boolean(kickoffOverride) &&
-    params.incomingSyncedKickoffAt !== params.previousSyncedKickoffAt;
+    !isSameInstant(params.incomingSyncedKickoffAt, params.previousSyncedKickoffAt);
   const statusDrifted =
     Boolean(statusOverride) &&
     params.incomingSyncedStatus !== params.previousSyncedStatus;
 
   return {
     effectiveKickoffAt: kickoffOverride
-      ? kickoffOverride.overrideValue
+      ? new Date(kickoffOverride.overrideValue).toISOString()
       : params.incomingSyncedKickoffAt,
     effectiveStatus: statusOverride
       ? (statusOverride.overrideValue as SituacaoPartida)

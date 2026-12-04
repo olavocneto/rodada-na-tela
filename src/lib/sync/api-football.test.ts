@@ -61,6 +61,16 @@ describe("API-Football normalization & batch window (#5)", () => {
     expect(normalized.slug).toBe("flamengo-x-palmeiras-2026-12-04-123456");
   });
 
+  it("treats equivalent +00:00 and .000Z timestamps as identical", () => {
+    const events = detectFixtureChanges({
+      previousEffectiveKickoffAt: "2026-12-04T22:00:00+00:00",
+      previousEffectiveStatus: "scheduled",
+      nextEffectiveKickoffAt: "2026-12-04T22:00:00.000Z",
+      nextEffectiveStatus: "scheduled",
+    });
+    expect(events).toEqual([]);
+  });
+
   it("detects kickoff changes, postponements, and cancellations with deterministic fingerprints", () => {
     const kickoffChange = detectFixtureChanges({
       previousEffectiveKickoffAt: "2026-12-04T22:00:00.000Z",
@@ -120,6 +130,7 @@ describe("runFixturesSync orchestrator (#5)", () => {
               syncedStatus: "scheduled",
               effectiveKickoffAt: "2026-12-04T22:30:00.000Z",
               effectiveStatus: "scheduled",
+              needsReview: false,
               activeOverrides: [
                 {
                   entityType: "fixture",

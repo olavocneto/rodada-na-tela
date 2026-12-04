@@ -1,4 +1,8 @@
-import { addDaysToBrasiliaDateKey, getBrasiliaDateKey } from "../domain/schedule";
+import {
+  addDaysToBrasiliaDateKey,
+  getBrasiliaDateKey,
+  isSameInstant,
+} from "../domain/schedule";
 import type { SituacaoPartida } from "../domain/types";
 
 export interface ApiFootballRawFixture {
@@ -162,12 +166,15 @@ export function detectFixtureChanges(params: {
   }
 
   if (
-    params.nextEffectiveKickoffAt !== params.previousEffectiveKickoffAt &&
+    !isSameInstant(
+      params.nextEffectiveKickoffAt,
+      params.previousEffectiveKickoffAt
+    ) &&
     params.nextEffectiveStatus !== "cancelled"
   ) {
     events.push({
       eventType: "kickoff_changed",
-      eventFingerprint: `kickoff:${params.previousEffectiveKickoffAt}->${params.nextEffectiveKickoffAt}`,
+      eventFingerprint: `kickoff:${new Date(params.previousEffectiveKickoffAt).toISOString()}->${new Date(params.nextEffectiveKickoffAt).toISOString()}`,
       payload: {
         previousKickoffAt: params.previousEffectiveKickoffAt,
         nextKickoffAt: params.nextEffectiveKickoffAt,

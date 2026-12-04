@@ -48,7 +48,7 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
       const { data: fixture, error } = await supabase
         .from("fixtures")
         .select(
-          "id, synced_kickoff_at, synced_status, effective_kickoff_at, effective_status"
+          "id, synced_kickoff_at, synced_status, effective_kickoff_at, effective_status, needs_review"
         )
         .eq("api_football_fixture_id", apiFootballFixtureId)
         .maybeSingle();
@@ -82,44 +82,36 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
         syncedStatus: fixture.synced_status as SituacaoPartida,
         effectiveKickoffAt: fixture.effective_kickoff_at as string,
         effectiveStatus: fixture.effective_status as SituacaoPartida,
+        needsReview: Boolean(fixture.needs_review),
         activeOverrides,
       } satisfies ExistingFixtureSnapshot;
     },
 
     async upsertFixture(input) {
-      const { data: homeTeam, error: homeErr } = await supabase
-        .from("teams")
-        .upsert(
-          {
-            api_football_team_id: input.homeTeam.apiFootballTeamId,
-            slug: input.homeTeam.slug,
-            name: input.homeTeam.name,
-            short_name: input.homeTeam.shortName,
-            logo_url: input.homeTeam.logoUrl,
-            updated_at: input.lastSyncedAt,
-          },
-          { onConflict: "api_football_team_id" }
-        )
-        .select("id")
-        .single();
-      if (homeErr) throw homeErr;
+      async function upsertTeam(team: typeof input.homeTeam): Promise<string> {
+        const { data, error } = await supabase
+          .from("teams")
+          .upsert(
+            {
+              api_football_team_id: team.apiFootballTeamId,
+              slug: team.slug,
+              name: team.name,
+              short_name: team.shortName,
+              logo_url: team.logoUrl,
+              updated_at: input.lastSyncedAt,
+            },
+            { onConflict: "api_football_team_id" }
+          )
+          .select("id")
+          .single();
+        if (error) throw error;
+        return data.id as string;
+      }
 
-      const { data: awayTeam, error: awayErr } = await supabase
-        .from("teams")
-        .upsert(
-          {
-            api_football_team_id: input.awayTeam.apiFootballTeamId,
-            slug: input.awayTeam.slug,
-            name: input.awayTeam.name,
-            short_name: input.awayTeam.shortName,
-            logo_url: input.awayTeam.logoUrl,
-            updated_at: input.lastSyncedAt,
-          },
-          { onConflict: "api_football_team_id" }
-        )
-        .select("id")
-        .single();
-      if (awayErr) throw awayErr;
+      const [homeTeamId, awayTeamId] = await Promise.all([
+        upsertTeam(input.homeTeam),
+        upsertTeam(input.awayTeam),
+      ]);
 
       const { data: season } = await supabase
         .from("seasons")
@@ -141,8 +133,8 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
             api_football_fixture_id: input.apiFootballFixtureId,
             competition_id: input.competitionId,
             season_id: season?.id ?? null,
-            home_team_id: homeTeam.id,
-            away_team_id: awayTeam.id,
+            home_team_id: homeTeamId,
+            away_team_id: awayTeamId,
             slug: input.slug,
             round_name: input.roundName,
             venue_name: input.venueName,

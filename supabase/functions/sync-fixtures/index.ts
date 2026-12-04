@@ -41,7 +41,7 @@ function slugify(input: string): string {
 Deno.serve(async (req) => {
   const cronSecret = Deno.env.get("SYNC_CRON_SECRET");
   const authHeader = req.headers.get("Authorization");
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
@@ -93,6 +93,13 @@ Deno.serve(async (req) => {
       requestsUsed += 1;
       if (!res.ok) throw new Error(`API-Football HTTP ${res.status}`);
       const payload = await res.json();
+      if (
+        payload.errors &&
+        !Array.isArray(payload.errors) &&
+        Object.keys(payload.errors).length > 0
+      ) {
+        throw new Error(`API-Football error: ${JSON.stringify(payload.errors)}`);
+      }
 
       for (const raw of payload.response ?? []) {
         const comp = compByLeague.get(raw.league?.id);
@@ -103,7 +110,7 @@ Deno.serve(async (req) => {
 
         const { data: existing } = await supabase
           .from("fixtures")
-          .select("id, synced_kickoff_at, synced_status, effective_kickoff_at, effective_status")
+          .select("id, synced_kickoff_at, synced_status, effective_kickoff_at, effective_status, needs_review")
           .eq("api_football_fixture_id", raw.fixture.id)
           .maybeSingle();
 
@@ -119,12 +126,18 @@ Deno.serve(async (req) => {
         const kickoffOverride = (overrides ?? []).find((o) => o.field_name === "kickoff_at");
         const statusOverride = (overrides ?? []).find((o) => o.field_name === "status");
 
-        const effectiveKickoffAt = kickoffOverride ? kickoffOverride.override_value : syncedKickoffAt;
+        const effectiveKickoffAt = kickoffOverride
+          ? new Date(kickoffOverride.override_value).toISOString()
+          : syncedKickoffAt;
         const effectiveStatus = statusOverride ? statusOverride.override_value : syncedStatus;
+        const sameSyncedKickoff = existing
+          ? new Date(existing.synced_kickoff_at).getTime() === new Date(syncedKickoffAt).getTime()
+          : true;
         const needsReview = Boolean(
-          existing &&
-            ((kickoffOverride && existing.synced_kickoff_at !== syncedKickoffAt) ||
-              (statusOverride && existing.synced_status !== syncedStatus))
+          existing?.needs_review ||
+            (existing &&
+              ((kickoffOverride && !sameSyncedKickoff) ||
+                (statusOverride && existing.synced_status !== syncedStatus)))
         );
 
         const homeSlug = slugify(raw.teams.home.name);
@@ -188,14 +201,15 @@ Deno.serve(async (req) => {
         fixturesUpserted += 1;
 
         if (existing && upserted) {
-          if (effectiveKickoffAt !== existing.effective_kickoff_at) {
+          const prevEffIso = new Date(existing.effective_kickoff_at).toISOString();
+          if (effectiveKickoffAt !== prevEffIso) {
             await supabase.from("fixture_change_events").upsert(
               {
                 fixture_id: upserted.id,
                 event_type: "kickoff_changed",
-                event_fingerprint: `kickoff:${existing.effective_kickoff_at}->${effectiveKickoffAt}`,
+                event_fingerprint: `kickoff:${prevEffIso}->${effectiveKickoffAt}`,
                 payload: {
-                  previousKickoffAt: existing.effective_kickoff_at,
+                  previousKickoffAt: prevEffIso,
                   nextKickoffAt: effectiveKickoffAt,
                 },
               },

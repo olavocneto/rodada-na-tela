@@ -22,6 +22,7 @@ export interface ExistingFixtureSnapshot {
   syncedStatus: SituacaoPartida;
   effectiveKickoffAt: string;
   effectiveStatus: SituacaoPartida;
+  needsReview: boolean;
   activeOverrides: CorrecaoManual[];
 }
 
@@ -115,7 +116,7 @@ export async function runFixturesSync(params: {
           competitionId: rule.id,
           effectiveKickoffAt: resolved.effectiveKickoffAt,
           effectiveStatus: resolved.effectiveStatus,
-          needsReview: resolved.needsReview,
+          needsReview: Boolean(existing?.needsReview) || resolved.needsReview,
           lastSyncedAt: now.toISOString(),
         });
         fixturesUpserted += 1;
