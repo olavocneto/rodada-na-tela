@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     (fixture.effective_status as SituacaoPartida);
 
   if (kickoffRec || statusRec) {
-    await admin.supabase
+    const { error: fixUpdateErr } = await admin.supabase
       .from("fixtures")
       .update({
         effective_kickoff_at: nextEffectiveKickoff,
@@ -117,6 +117,13 @@ export async function POST(request: Request) {
       })
       .eq("id", fixture.id);
 
+    if (fixUpdateErr) {
+      return NextResponse.json(
+        { error: fixUpdateErr.message },
+        { status: 500 }
+      );
+    }
+
     const fixtureChanges = detectFixtureChanges({
       previousEffectiveKickoffAt: fixture.effective_kickoff_at as string,
       previousEffectiveStatus: fixture.effective_status as SituacaoPartida,
@@ -125,15 +132,20 @@ export async function POST(request: Request) {
     });
 
     if (fixtureChanges.length > 0) {
-      await admin.supabase.from("fixture_change_events").upsert(
-        fixtureChanges.map((ev) => ({
-          fixture_id: fixture.id,
-          event_type: ev.eventType,
-          event_fingerprint: ev.eventFingerprint,
-          payload: ev.payload,
-        })),
-        { onConflict: "fixture_id,event_type,event_fingerprint" }
-      );
+      const { error: evErr } = await admin.supabase
+        .from("fixture_change_events")
+        .upsert(
+          fixtureChanges.map((ev) => ({
+            fixture_id: fixture.id,
+            event_type: ev.eventType,
+            event_fingerprint: ev.eventFingerprint,
+            payload: ev.payload,
+          })),
+          { onConflict: "fixture_id,event_type,event_fingerprint" }
+        );
+      if (evErr) {
+        return NextResponse.json({ error: evErr.message }, { status: 500 });
+      }
     }
   }
 
@@ -159,10 +171,22 @@ export async function POST(request: Request) {
       primaryBroadcast?.region_code ||
       "BR";
 
-    if (primaryBroadcast) {
-      await admin.supabase
-        .from("broadcasts")
-        .update({
+    const broadcastOp = primaryBroadcast
+      ? admin.supabase
+          .from("broadcasts")
+          .update({
+            status: nextStatus,
+            platform: nextPlatform,
+            channel_name: nextChannel,
+            official_url: nextUrl,
+            region_code: nextRegion,
+            is_manual_override: true,
+            verified_at: input.verifiedAt,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", primaryBroadcast.id)
+      : admin.supabase.from("broadcasts").insert({
+          fixture_id: fixture.id,
           status: nextStatus,
           platform: nextPlatform,
           channel_name: nextChannel,
@@ -170,20 +194,11 @@ export async function POST(request: Request) {
           region_code: nextRegion,
           is_manual_override: true,
           verified_at: input.verifiedAt,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", primaryBroadcast.id);
-    } else {
-      await admin.supabase.from("broadcasts").insert({
-        fixture_id: fixture.id,
-        status: nextStatus,
-        platform: nextPlatform,
-        channel_name: nextChannel,
-        official_url: nextUrl,
-        region_code: nextRegion,
-        is_manual_override: true,
-        verified_at: input.verifiedAt,
-      });
+        });
+
+    const { error: bcErr } = await broadcastOp;
+    if (bcErr) {
+      return NextResponse.json({ error: bcErr.message }, { status: 500 });
     }
 
     const bcEvent = detectBroadcastChangeEvent({
@@ -196,15 +211,20 @@ export async function POST(request: Request) {
     });
 
     if (bcEvent) {
-      await admin.supabase.from("fixture_change_events").upsert(
-        {
-          fixture_id: fixture.id,
-          event_type: bcEvent.eventType,
-          event_fingerprint: bcEvent.eventFingerprint,
-          payload: bcEvent.payload,
-        },
-        { onConflict: "fixture_id,event_type,event_fingerprint" }
-      );
+      const { error: bcEvErr } = await admin.supabase
+        .from("fixture_change_events")
+        .upsert(
+          {
+            fixture_id: fixture.id,
+            event_type: bcEvent.eventType,
+            event_fingerprint: bcEvent.eventFingerprint,
+            payload: bcEvent.payload,
+          },
+          { onConflict: "fixture_id,event_type,event_fingerprint" }
+        );
+      if (bcEvErr) {
+        return NextResponse.json({ error: bcEvErr.message }, { status: 500 });
+      }
     }
   }
 

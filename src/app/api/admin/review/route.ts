@@ -53,15 +53,18 @@ export async function POST(request: Request) {
   });
 
   if (resolved.deactivateOverrides) {
-    await admin.supabase
+    const { error: deactErr } = await admin.supabase
       .from("manual_corrections")
       .update({ is_active: false })
       .eq("entity_type", "fixture")
       .eq("entity_id", fixture.id)
       .eq("is_active", true);
+    if (deactErr) {
+      return NextResponse.json({ error: deactErr.message }, { status: 500 });
+    }
   }
 
-  await admin.supabase
+  const { error: updateErr } = await admin.supabase
     .from("fixtures")
     .update({
       effective_kickoff_at: resolved.effectiveKickoffAt,
@@ -70,6 +73,10 @@ export async function POST(request: Request) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", fixture.id);
+
+  if (updateErr) {
+    return NextResponse.json({ error: updateErr.message }, { status: 500 });
+  }
 
   const compSlug =
     (fixture.competition as unknown as { slug?: string } | null)?.slug ?? null;

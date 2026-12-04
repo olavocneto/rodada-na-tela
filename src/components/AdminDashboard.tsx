@@ -31,14 +31,26 @@ export interface AdminSyncRunRow {
   startedAt: string;
 }
 
+export interface AdminReviewItem {
+  id: string;
+  homeTeamName: string;
+  awayTeamName: string;
+  syncedKickoffAt: string;
+  syncedStatus: string;
+  effectiveKickoffAt: string;
+  effectiveStatus: string;
+}
+
 export function AdminDashboard({
   adminEmail,
   fixtures,
+  reviewQueue,
   competitions,
   syncRuns,
 }: {
   adminEmail: string;
   fixtures: Partida[];
+  reviewQueue: AdminReviewItem[];
   competitions: AdminCompetitionRow[];
   syncRuns: AdminSyncRunRow[];
 }) {
@@ -78,10 +90,15 @@ export function AdminDashboard({
     selectedFixture?.broadcasts[0]?.regionCode ?? "BR"
   );
   const [source, setSource] = useState<string>("");
+  const [verifiedAtDate, setVerifiedAtDate] = useState<string>(() =>
+    getBrasiliaDateKey(new Date())
+  );
+  const [editingCompId, setEditingCompId] = useState<string>("");
+  const [compPlatform, setCompPlatform] = useState<Plataforma | "">("");
+  const [compChannel, setCompChannel] = useState<string>("");
+  const [compUrl, setCompUrl] = useState<string>("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const reviewQueue = fixtures.filter((f) => f.needsReview);
 
   function selectFixture(id: string) {
     setSelectedFixtureId(id);
@@ -118,7 +135,7 @@ export function AdminDashboard({
           officialUrl: officialUrl || null,
           regionCode,
           source,
-          verifiedAt: new Date().toISOString(),
+          verifiedAt: new Date(`${verifiedAtDate}T12:00:00-03:00`).toISOString(),
         }),
       });
       const data = (await res.json()) as { error?: string; ok?: boolean };
@@ -148,6 +165,37 @@ export function AdminDashboard({
       });
       if (res.ok) {
         setFeedback("Revisão registrada e fila atualizada.");
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startEditCompetition(comp: AdminCompetitionRow) {
+    setEditingCompId(comp.id);
+    setCompPlatform(comp.defaultPlatform ?? "");
+    setCompChannel(comp.defaultChannelName ?? "");
+    setCompUrl(comp.defaultOfficialUrl ?? "");
+  }
+
+  async function saveCompetitionDefaults(compId: string) {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/competitions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          competitionId: compId,
+          defaultPlatform: compPlatform || null,
+          defaultChannelName: compChannel || null,
+          defaultOfficialUrl: compUrl || null,
+        }),
+      });
+      if (res.ok) {
+        setEditingCompId("");
+        setFeedback("Regras padrão da competição atualizadas.");
         router.refresh();
       }
     } finally {
@@ -251,7 +299,7 @@ export function AdminDashboard({
               >
                 <div className="text-xs">
                   <p className="font-bold text-white">
-                    {item.homeTeam.name} x {item.awayTeam.name}
+                    {item.homeTeamName} x {item.awayTeamName}
                   </p>
                   <p className="text-zinc-400">
                     Efetivo: {formatBrasiliaTime(item.effectiveKickoffAt)} (
@@ -408,17 +456,29 @@ export function AdminDashboard({
             </label>
           </div>
 
-          <label className="block space-y-1 text-xs text-zinc-300">
-            <span>Fonte da verificação (obrigatório)</span>
-            <input
-              type="text"
-              required
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              placeholder="Ex.: Programação oficial CazéTV / CBF"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
-            />
-          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-xs text-zinc-300">
+              <span>Fonte da verificação (obrigatório)</span>
+              <input
+                type="text"
+                required
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                placeholder="Ex.: Programação oficial CazéTV / CBF"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+              />
+            </label>
+            <label className="block space-y-1 text-xs text-zinc-300">
+              <span>Data da verificação (obrigatório)</span>
+              <input
+                type="date"
+                required
+                value={verifiedAtDate}
+                onChange={(e) => setVerifiedAtDate(e.target.value)}
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+              />
+            </label>
+          </div>
 
           <button
             type="submit"
@@ -437,26 +497,89 @@ export function AdminDashboard({
           {competitions.map((comp) => (
             <div
               key={comp.id}
-              className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-xs"
+              className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-xs"
             >
-              <div>
-                <p className="font-semibold text-white">{comp.name}</p>
-                <p className="text-zinc-400">
-                  Padrão: {comp.defaultPlatform ?? "Sem padrão"}
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-white">{comp.name}</p>
+                  <p className="text-zinc-400">
+                    Padrão: {comp.defaultPlatform ?? "Sem padrão"}
+                    {comp.defaultChannelName
+                      ? ` · ${comp.defaultChannelName}`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startEditCompetition(comp)}
+                    className="cursor-pointer rounded-lg border border-zinc-700 px-2.5 py-1 text-zinc-300 hover:border-zinc-500"
+                  >
+                    Regra padrão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleCompetition(comp)}
+                    disabled={busy}
+                    className={`cursor-pointer rounded-lg px-3 py-1 font-bold ${
+                      comp.isActive
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    {comp.isActive ? "Ativa" : "Inativa"}
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => toggleCompetition(comp)}
-                disabled={busy}
-                className={`cursor-pointer rounded-lg px-3 py-1 font-bold ${
-                  comp.isActive
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-zinc-800 text-zinc-400"
-                }`}
-              >
-                {comp.isActive ? "Ativa" : "Inativa"}
-              </button>
+
+              {editingCompId === comp.id && (
+                <div className="grid gap-2 border-t border-zinc-800 pt-3">
+                  <select
+                    value={compPlatform}
+                    onChange={(e) =>
+                      setCompPlatform(e.target.value as Plataforma | "")
+                    }
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                  >
+                    <option value="">Sem plataforma padrão</option>
+                    <option value="youtube">YouTube — gratuito</option>
+                    <option value="disney_plus">
+                      Disney+ — requer assinatura
+                    </option>
+                  </select>
+                  <input
+                    type="text"
+                    value={compChannel}
+                    onChange={(e) => setCompChannel(e.target.value)}
+                    placeholder="Canal padrão (ex.: CazéTV)"
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                  />
+                  <input
+                    type="url"
+                    value={compUrl}
+                    onChange={(e) => setCompUrl(e.target.value)}
+                    placeholder="URL oficial padrão"
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => saveCompetitionDefaults(comp.id)}
+                      disabled={busy}
+                      className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1 font-bold text-zinc-950"
+                    >
+                      Salvar padrão
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingCompId("")}
+                      className="cursor-pointer rounded-lg border border-zinc-700 px-3 py-1 text-zinc-300"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

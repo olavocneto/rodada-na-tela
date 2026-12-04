@@ -26,8 +26,24 @@ async function AdminGate() {
     return <AdminLoginForm />;
   }
 
-  const [fixtures, compsRes, runsRes] = await Promise.all([
+  const [fixtures, reviewRes, compsRes, runsRes] = await Promise.all([
     getUpcomingSchedule(7),
+    admin.supabase
+      .from("fixtures")
+      .select(
+        `
+        id,
+        slug,
+        synced_kickoff_at,
+        synced_status,
+        effective_kickoff_at,
+        effective_status,
+        home_team:teams!fixtures_home_team_id_fkey(name),
+        away_team:teams!fixtures_away_team_id_fkey(name)
+      `
+      )
+      .eq("needs_review", true)
+      .order("effective_kickoff_at", { ascending: true }),
     admin.supabase
       .from("competitions")
       .select(
@@ -42,6 +58,18 @@ async function AdminGate() {
       .order("started_at", { ascending: false })
       .limit(10),
   ]);
+
+  const reviewQueue = (reviewRes.data ?? []).map((r) => ({
+    id: r.id as string,
+    homeTeamName:
+      ((r.home_team as unknown as { name?: string } | null)?.name ?? "Mandante"),
+    awayTeamName:
+      ((r.away_team as unknown as { name?: string } | null)?.name ?? "Visitante"),
+    syncedKickoffAt: r.synced_kickoff_at as string,
+    syncedStatus: r.synced_status as string,
+    effectiveKickoffAt: r.effective_kickoff_at as string,
+    effectiveStatus: r.effective_status as string,
+  }));
 
   const competitions: AdminCompetitionRow[] = (compsRes.data ?? []).map(
     (c) => ({
@@ -70,6 +98,7 @@ async function AdminGate() {
     <AdminDashboard
       adminEmail={admin.email}
       fixtures={fixtures}
+      reviewQueue={reviewQueue}
       competitions={competitions}
       syncRuns={syncRuns}
     />

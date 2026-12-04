@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE_NAME } from "@/lib/admin/auth";
+import {
+  ADMIN_COOKIE_NAME,
+  createSupabaseAdminClientForToken,
+} from "@/lib/admin/auth";
 
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -45,12 +48,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const authedClient = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      headers: { Authorization: `Bearer ${data.session.access_token}` },
-    },
-  });
+  const authedClient = createSupabaseAdminClientForToken(
+    data.session.access_token
+  );
+  if (!authedClient) {
+    return NextResponse.json(
+      { error: "Supabase Auth não configurado neste ambiente." },
+      { status: 500 }
+    );
+  }
 
   const { data: adminRow } = await authedClient
     .from("admin_users")
@@ -60,7 +66,7 @@ export async function POST(request: Request) {
 
   if (!adminRow) {
     return NextResponse.json(
-      { error: "Usuário não autorizado na tabela admin_users." },
+      { error: "Administrador não autorizado na tabela admin_users." },
       { status: 403 }
     );
   }

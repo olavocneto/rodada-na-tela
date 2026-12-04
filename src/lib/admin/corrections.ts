@@ -79,101 +79,71 @@ export function buildManualCorrectionRecords(
   const source = input.source.trim();
   const verifiedAt = new Date(input.verifiedAt).toISOString();
   const verifiedBy = input.verifiedBy;
-
-  if (input.kickoffDateBrt && input.kickoffTimeBrt) {
-    records.push({
-      entityType: "fixture",
-      entityId: input.fixtureId,
-      fieldName: "kickoff_at",
-      overrideValue: brasiliaLocalToUtcIso(
-        input.kickoffDateBrt,
-        input.kickoffTimeBrt
-      ),
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
-  }
-
-  if (input.status) {
-    records.push({
-      entityType: "fixture",
-      entityId: input.fixtureId,
-      fieldName: "status",
-      overrideValue: input.status,
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
-  }
-
   const broadcastTargetId = input.broadcastId || input.fixtureId;
 
+  function pushRecord(
+    entityType: "fixture" | "broadcast",
+    entityId: string,
+    fieldName: CorrecaoManual["fieldName"],
+    overrideValue: string
+  ) {
+    records.push({
+      entityType,
+      entityId,
+      fieldName,
+      overrideValue,
+      source,
+      verifiedAt,
+      verifiedBy,
+      isActive: true,
+    });
+  }
+
+  if (input.kickoffDateBrt && input.kickoffTimeBrt) {
+    pushRecord(
+      "fixture",
+      input.fixtureId,
+      "kickoff_at",
+      brasiliaLocalToUtcIso(input.kickoffDateBrt, input.kickoffTimeBrt)
+    );
+  }
+  if (input.status) {
+    pushRecord("fixture", input.fixtureId, "status", input.status);
+  }
   if (input.broadcastStatus) {
-    records.push({
-      entityType: "broadcast",
-      entityId: broadcastTargetId,
-      fieldName: "broadcast_status",
-      overrideValue: input.broadcastStatus,
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
+    pushRecord(
+      "broadcast",
+      broadcastTargetId,
+      "broadcast_status",
+      input.broadcastStatus
+    );
   }
-
   if (input.platform) {
-    records.push({
-      entityType: "broadcast",
-      entityId: broadcastTargetId,
-      fieldName: "platform",
-      overrideValue: input.platform,
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
+    pushRecord("broadcast", broadcastTargetId, "platform", input.platform);
   }
-
   if (input.channelName && input.channelName.trim()) {
-    records.push({
-      entityType: "broadcast",
-      entityId: broadcastTargetId,
-      fieldName: "channel_name",
-      overrideValue: input.channelName.trim(),
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
+    pushRecord(
+      "broadcast",
+      broadcastTargetId,
+      "channel_name",
+      input.channelName.trim()
+    );
   }
-
   if (input.officialUrl && input.officialUrl.trim()) {
-    records.push({
-      entityType: "broadcast",
-      entityId: broadcastTargetId,
-      fieldName: "official_url",
-      overrideValue: input.officialUrl.trim(),
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
+    pushRecord(
+      "broadcast",
+      broadcastTargetId,
+      "official_url",
+      input.officialUrl.trim()
+    );
   }
-
   if (input.regionCode && input.regionCode.trim()) {
-    records.push({
-      entityType: "broadcast",
-      entityId: broadcastTargetId,
-      fieldName: "region_code",
-      overrideValue: input.regionCode.trim().toUpperCase(),
-      source,
-      verifiedAt,
-      verifiedBy,
-      isActive: true,
-    });
+    pushRecord(
+      "broadcast",
+      broadcastTargetId,
+      "region_code",
+      input.regionCode.trim().toUpperCase()
+    );
   }
 
   return records;
