@@ -109,10 +109,10 @@ export default function AdminPage() {
   return (
     <SiteShell>
       <div className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white">
+        <h1 className="font-display text-4xl font-extrabold tracking-tight text-[#111827]">
           Área Administrativa
         </h1>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-[#4B5563]">
           Curadoria de transmissões, correções manuais auditadas e revisão de
           divergências.
         </p>
@@ -120,7 +120,7 @@ export default function AdminPage() {
 
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-zinc-400">
+          <div className="py-12 text-sm text-[#4B5563]">
             Verificando sessão administrativa...
           </div>
         }

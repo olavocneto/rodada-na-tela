@@ -41,42 +41,44 @@ export function AdminLoginForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto max-w-md space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6"
+      className="mx-auto max-w-md space-y-4 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-6"
     >
       <div>
-        <h2 className="text-xl font-bold text-white">Acesso Administrativo</h2>
-        <p className="mt-1 text-xs text-zinc-400">
-          Autenticação exclusiva para administradores autorizados em{" "}
-          <code>admin_users</code>.
+        <h2 className="font-display text-2xl font-bold text-[#111827]">
+          Acesso Administrativo
+        </h2>
+        <p className="mt-1 text-xs text-[#4B5563]">
+          Entre com sua conta de administrador autorizada para gerenciar
+          correções e transmissões.
         </p>
       </div>
 
-      <label className="block space-y-1 text-xs text-zinc-300">
+      <label className="block space-y-1 text-xs font-medium text-[#374151]">
         <span>E-mail</span>
         <input
           type="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+          className="w-full rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
         />
       </label>
 
-      <label className="block space-y-1 text-xs text-zinc-300">
+      <label className="block space-y-1 text-xs font-medium text-[#374151]">
         <span>Senha</span>
         <input
           type="password"
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+          className="w-full rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
         />
       </label>
 
       {error && (
         <p
           role="alert"
-          className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
         >
           {error}
         </p>
@@ -85,7 +87,7 @@ export function AdminLoginForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full cursor-pointer rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+        className="w-full cursor-pointer rounded-md bg-[#0F3D2E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
       >
         {loading ? "Entrando..." : "Entrar no painel"}
       </button>

@@ -30,12 +30,12 @@ export default async function MinhaMaratonaPage() {
   return (
     <SiteShell activePath="/minha-maratona">
       <div className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <h1 className="font-display text-4xl font-extrabold tracking-tight text-[#111827] sm:text-5xl">
           Minha Maratona
         </h1>
-        <p className="mt-1.5 text-sm text-zinc-400">
+        <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
           Sua sequência cronológica de partidas marcadas, com intervalos entre
-          partidas e modos Meu sábado / Meu domingo.
+          partidas e modos Meu sábado e Meu domingo.
         </p>
       </div>
 

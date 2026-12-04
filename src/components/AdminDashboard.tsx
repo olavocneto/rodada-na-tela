@@ -41,6 +41,9 @@ export interface AdminReviewItem {
   effectiveStatus: string;
 }
 
+const INPUT_CLASS =
+  "w-full rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none";
+
 export function AdminDashboard({
   adminEmail,
   fixtures,
@@ -142,7 +145,7 @@ export function AdminDashboard({
       if (!res.ok) {
         setFeedback(data.error ?? "Erro ao salvar correção.");
       } else {
-        setFeedback("Correção manual salva e cache público invalidado.");
+        setFeedback("Correção manual salva e cache público atualizado.");
         setSource("");
         router.refresh();
       }
@@ -232,8 +235,8 @@ export function AdminDashboard({
       };
       setFeedback(
         res.ok
-          ? `Sync concluído: ${data.fixturesUpserted ?? 0} partidas atualizadas.`
-          : `Sync falhou: ${data.error ?? "verifique sync_runs"}`
+          ? `Sincronização concluída: ${data.fixturesUpserted ?? 0} partidas atualizadas.`
+          : `Sincronização falhou: ${data.error ?? "verifique o histórico abaixo."}`
       );
       router.refresh();
     } finally {
@@ -248,24 +251,24 @@ export function AdminDashboard({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-        <div className="text-xs text-zinc-300">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E7EC] bg-[#F2F4F7] p-4">
+        <div className="text-xs text-[#374151]">
           Administrador autenticado:{" "}
-          <strong className="text-emerald-400">{adminEmail}</strong>
+          <strong className="text-[#111827]">{adminEmail}</strong>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={triggerManualSync}
             disabled={busy}
-            className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+            className="cursor-pointer rounded-md bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
           >
-            Executar sync manual
+            Executar sincronização manual
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="cursor-pointer rounded-xl border border-zinc-700 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:border-zinc-500"
+            className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] hover:border-[#9CA3AF]"
           >
             Sair
           </button>
@@ -275,45 +278,51 @@ export function AdminDashboard({
       {feedback && (
         <p
           role="status"
-          className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200"
+          className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs font-medium text-[#065F46]"
         >
           {feedback}
         </p>
       )}
 
-      {/* Fila needs_review */}
+      {/* Fila de revisão */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-white">
-          Fila de revisão (needs_review: {reviewQueue.length})
+        <h2 className="font-display text-2xl font-bold text-[#111827]">
+          Fila de revisão ({reviewQueue.length})
         </h2>
         {reviewQueue.length === 0 ? (
-          <p className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-xs text-zinc-400">
-            Nenhuma partida com divergência upstream pendente de revisão.
+          <p className="rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-4 text-xs text-[#4B5563]">
+            Nenhuma partida com divergência pendente de revisão.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {reviewQueue.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/20 p-4"
+                className="flex flex-col justify-between gap-4 rounded-lg border border-[#F59E0B] bg-[#FFFBEB] p-4 sm:flex-row sm:items-center"
               >
-                <div className="text-xs">
-                  <p className="font-bold text-white">
+                <div className="space-y-1 text-xs">
+                  <p className="text-sm font-bold text-[#111827]">
                     {item.homeTeamName} x {item.awayTeamName}
                   </p>
-                  <p className="text-zinc-400">
-                    Efetivo: {formatBrasiliaTime(item.effectiveKickoffAt)} (
-                    {item.effectiveStatus}) · API:{" "}
-                    {formatBrasiliaTime(item.syncedKickoffAt)} (
-                    {item.syncedStatus})
-                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <p className="text-[#374151]">
+                      <strong>Publicado:</strong>{" "}
+                      {formatBrasiliaTime(item.effectiveKickoffAt)} (
+                      {item.effectiveStatus})
+                    </p>
+                    <p className="text-[#374151]">
+                      <strong>API-Football:</strong>{" "}
+                      {formatBrasiliaTime(item.syncedKickoffAt)} (
+                      {item.syncedStatus})
+                    </p>
+                  </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex shrink-0 gap-2">
                   <button
                     type="button"
                     onClick={() => handleReviewAction(item.id, "accept_api")}
                     disabled={busy}
-                    className="cursor-pointer rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-zinc-500"
+                    className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:border-[#9CA3AF]"
                   >
                     Aceitar API
                   </button>
@@ -321,7 +330,7 @@ export function AdminDashboard({
                     type="button"
                     onClick={() => handleReviewAction(item.id, "keep_override")}
                     disabled={busy}
-                    className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-zinc-950"
+                    className="cursor-pointer rounded-md bg-[#0F3D2E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#14533E]"
                   >
                     Manter correção
                   </button>
@@ -333,22 +342,22 @@ export function AdminDashboard({
       </section>
 
       {/* Formulário de Correção Manual Auditada */}
-      <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-        <h2 className="text-lg font-bold text-white">
+      <section className="space-y-4 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-6">
+        <h2 className="font-display text-2xl font-bold text-[#111827]">
           Aplicar Correção Manual Auditada
         </h2>
 
         <form onSubmit={handleCorrectionSubmit} className="space-y-4">
-          <label className="block space-y-1 text-xs text-zinc-300">
+          <label className="block space-y-1 text-xs font-medium text-[#374151]">
             <span>Partida</span>
             <select
               value={selectedFixtureId}
               onChange={(e) => selectFixture(e.target.value)}
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+              className={INPUT_CLASS}
             >
               {fixtures.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {getBrasiliaDateKey(new Date(f.effectiveKickoffAt))} ·{" "}
+                  {getBrasiliaDateKey(new Date(f.effectiveKickoffAt))}{" "}
                   {formatBrasiliaTime(f.effectiveKickoffAt)} — {f.homeTeam.name}{" "}
                   x {f.awayTeam.name} ({f.competition.shortName})
                 </option>
@@ -357,30 +366,30 @@ export function AdminDashboard({
           </label>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block space-y-1 text-xs text-zinc-300">
-              <span>Data (BRT)</span>
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
+              <span>Data (Brasília)</span>
               <input
                 type="date"
                 value={kickoffDateBrt}
                 onChange={(e) => setKickoffDateBrt(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
-            <label className="block space-y-1 text-xs text-zinc-300">
-              <span>Horário (BRT)</span>
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
+              <span>Horário (Brasília)</span>
               <input
                 type="time"
                 value={kickoffTimeBrt}
                 onChange={(e) => setKickoffTimeBrt(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Situação da Partida</span>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as SituacaoPartida)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               >
                 <option value="scheduled">Agendada</option>
                 <option value="live">Ao vivo</option>
@@ -392,14 +401,14 @@ export function AdminDashboard({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Estado da Transmissão</span>
               <select
                 value={broadcastStatus}
                 onChange={(e) =>
                   setBroadcastStatus(e.target.value as EstadoTransmissao)
                 }
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               >
                 <option value="confirmed">Transmissão confirmada</option>
                 <option value="unconfirmed">Transmissão não confirmada</option>
@@ -408,56 +417,56 @@ export function AdminDashboard({
                 </option>
               </select>
             </label>
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Plataforma</span>
               <select
                 value={platform}
                 onChange={(e) =>
                   setPlatform(e.target.value as Plataforma | "")
                 }
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               >
                 <option value="">Nenhuma</option>
-                <option value="youtube">YouTube — gratuito</option>
-                <option value="disney_plus">Disney+ — requer assinatura</option>
+                <option value="youtube">YouTube (gratuito)</option>
+                <option value="disney_plus">Disney+ (requer assinatura)</option>
               </select>
             </label>
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Região</span>
               <input
                 type="text"
                 value={regionCode}
                 onChange={(e) => setRegionCode(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Canal</span>
               <input
                 type="text"
                 value={channelName}
                 onChange={(e) => setChannelName(e.target.value)}
                 placeholder="Ex.: CazéTV"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>URL oficial</span>
               <input
                 type="url"
                 value={officialUrl}
                 onChange={(e) => setOfficialUrl(e.target.value)}
                 placeholder="https://www.youtube.com/@CazeTV"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Fonte da verificação (obrigatório)</span>
               <input
                 type="text"
@@ -465,17 +474,17 @@ export function AdminDashboard({
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="Ex.: Programação oficial CazéTV / CBF"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
-            <label className="block space-y-1 text-xs text-zinc-300">
+            <label className="block space-y-1 text-xs font-medium text-[#374151]">
               <span>Data da verificação (obrigatório)</span>
               <input
                 type="date"
                 required
                 value={verifiedAtDate}
                 onChange={(e) => setVerifiedAtDate(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                className={INPUT_CLASS}
               />
             </label>
           </div>
@@ -483,29 +492,31 @@ export function AdminDashboard({
           <button
             type="submit"
             disabled={busy || !selectedFixture}
-            className="cursor-pointer rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+            className="cursor-pointer rounded-md bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
           >
             Salvar correção manual
           </button>
         </form>
       </section>
 
-      {/* Competições ativas */}
+      {/* Competições ativas e regras padrão */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-white">Competições</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <h2 className="font-display text-2xl font-bold text-[#111827]">
+          Competições e regras padrão
+        </h2>
+        <div className="grid gap-2.5 sm:grid-cols-2">
           {competitions.map((comp) => (
             <div
               key={comp.id}
-              className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-xs"
+              className="space-y-3 rounded-lg border border-[#E4E7EC] bg-white px-4 py-3 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-semibold text-white">{comp.name}</p>
-                  <p className="text-zinc-400">
+                  <p className="font-semibold text-[#111827]">{comp.name}</p>
+                  <p className="text-[#4B5563]">
                     Padrão: {comp.defaultPlatform ?? "Sem padrão"}
                     {comp.defaultChannelName
-                      ? ` · ${comp.defaultChannelName}`
+                      ? ` (${comp.defaultChannelName})`
                       : ""}
                   </p>
                 </div>
@@ -513,7 +524,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => startEditCompetition(comp)}
-                    className="cursor-pointer rounded-lg border border-zinc-700 px-2.5 py-1 text-zinc-300 hover:border-zinc-500"
+                    className="cursor-pointer rounded border border-[#D0D5DD] px-2.5 py-1 font-medium text-[#374151] hover:border-[#9CA3AF]"
                   >
                     Regra padrão
                   </button>
@@ -521,10 +532,10 @@ export function AdminDashboard({
                     type="button"
                     onClick={() => toggleCompetition(comp)}
                     disabled={busy}
-                    className={`cursor-pointer rounded-lg px-3 py-1 font-bold ${
+                    className={`cursor-pointer rounded px-3 py-1 font-semibold ${
                       comp.isActive
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "bg-zinc-800 text-zinc-400"
+                        ? "bg-[#ECFDF5] text-[#065F46]"
+                        : "bg-[#F2F4F7] text-[#4B5563]"
                     }`}
                   >
                     {comp.isActive ? "Ativa" : "Inativa"}
@@ -533,18 +544,18 @@ export function AdminDashboard({
               </div>
 
               {editingCompId === comp.id && (
-                <div className="grid gap-2 border-t border-zinc-800 pt-3">
+                <div className="grid gap-2 border-t border-[#E4E7EC] pt-3">
                   <select
                     value={compPlatform}
                     onChange={(e) =>
                       setCompPlatform(e.target.value as Plataforma | "")
                     }
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                    className={INPUT_CLASS}
                   >
                     <option value="">Sem plataforma padrão</option>
-                    <option value="youtube">YouTube — gratuito</option>
+                    <option value="youtube">YouTube (gratuito)</option>
                     <option value="disney_plus">
-                      Disney+ — requer assinatura
+                      Disney+ (requer assinatura)
                     </option>
                   </select>
                   <input
@@ -552,28 +563,28 @@ export function AdminDashboard({
                     value={compChannel}
                     onChange={(e) => setCompChannel(e.target.value)}
                     placeholder="Canal padrão (ex.: CazéTV)"
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                    className={INPUT_CLASS}
                   />
                   <input
                     type="url"
                     value={compUrl}
                     onChange={(e) => setCompUrl(e.target.value)}
                     placeholder="URL oficial padrão"
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                    className={INPUT_CLASS}
                   />
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => saveCompetitionDefaults(comp.id)}
                       disabled={busy}
-                      className="cursor-pointer rounded-lg bg-emerald-500 px-3 py-1 font-bold text-zinc-950"
+                      className="cursor-pointer rounded bg-[#0F3D2E] px-3 py-1.5 font-semibold text-white"
                     >
                       Salvar padrão
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingCompId("")}
-                      className="cursor-pointer rounded-lg border border-zinc-700 px-3 py-1 text-zinc-300"
+                      className="cursor-pointer rounded border border-[#D0D5DD] px-3 py-1.5 font-medium text-[#374151]"
                     >
                       Cancelar
                     </button>
@@ -585,23 +596,24 @@ export function AdminDashboard({
         </div>
       </section>
 
-      {/* Últimos sync_runs */}
+      {/* Histórico recente de sincronização */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-white">
+        <h2 className="font-display text-2xl font-bold text-[#111827]">
           Histórico recente de sincronização
         </h2>
-        <div className="space-y-2">
+        <div className="divide-y divide-[#E4E7EC] rounded-lg border border-[#E4E7EC] bg-white">
           {syncRuns.map((run) => (
             <div
               key={run.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 px-4 py-2.5 text-xs text-zinc-300"
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-[#374151]"
             >
               <span>
-                <strong>{run.jobName}</strong> · {run.status}
+                <strong className="text-[#111827]">{run.jobName}</strong> (
+                {run.status})
               </span>
-              <span className="text-zinc-400">
-                Req: {run.requestsUsed} · Partidas: {run.fixturesUpserted} ·
-                Mudanças: {run.changesDetected}
+              <span className="text-[#4B5563] tabular-nums">
+                Requisições: {run.requestsUsed}, Partidas: {run.fixturesUpserted}
+                , Mudanças: {run.changesDetected}
               </span>
             </div>
           ))}

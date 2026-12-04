@@ -64,64 +64,69 @@ async function MatchDetailContent({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <div className="mb-6">
+      <div className="mb-5">
         <Link
           href="/"
-          className="text-xs font-semibold text-zinc-400 hover:text-emerald-300"
+          className="text-xs font-semibold text-[#4B5563] hover:text-[#0F3D2E] hover:underline"
         >
-          ← Voltar para jogos de hoje
+          Voltar para jogos de hoje
         </Link>
       </div>
 
-      <article className="space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-          <Link
-            href={`/competicoes/${match.competition.slug}`}
-            className="font-semibold text-emerald-400 hover:underline"
-          >
-            {match.competition.name}
-            {match.roundName ? ` · ${match.roundName}` : ""}
-          </Link>
-          <span>{getMatchStatusLabel(match.effectiveStatus)}</span>
-        </div>
+      <article className="overflow-hidden rounded-lg border border-[#E4E7EC] bg-white">
+        {/* Cabeçalho Placar Verde-Gramado */}
+        <header className="bg-[#0F3D2E] p-6 text-white sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
+            <Link
+              href={`/competicoes/${match.competition.slug}`}
+              className="font-semibold hover:text-white hover:underline"
+            >
+              {match.competition.name}
+              {match.roundName ? ` (${match.roundName})` : ""}
+            </Link>
+            <span className="rounded bg-white/15 px-2 py-0.5 font-medium text-white">
+              {getMatchStatusLabel(match.effectiveStatus)}
+            </span>
+          </div>
 
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            {match.homeTeam.name}{" "}
-            <span className="text-emerald-400">x</span> {match.awayTeam.name}
+          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+            {match.homeTeam.name} x {match.awayTeam.name}
           </h1>
-          <p className="mt-2 text-sm capitalize text-zinc-300">
+
+          <p className="mt-3 text-sm capitalize text-white/90">
             {formatBrasiliaDateLabel(kickoffDate)} às{" "}
-            <strong className="font-mono text-white">
+            <strong className="font-display text-lg font-bold text-white tabular-nums">
               {formatBrasiliaTime(match.effectiveKickoffAt)}
             </strong>{" "}
             (horário de Brasília)
-            {match.venueName ? ` · ${match.venueName}` : ""}
+            {match.venueName ? `, ${match.venueName}` : ""}
           </p>
-        </div>
+        </header>
 
-        <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Transmissão oficial no Brasil (YouTube aberto e Disney+)
-          </p>
+        <div className="space-y-6 p-6 sm:p-8">
+          <section className="space-y-3 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] p-4">
+            <h2 className="text-xs font-semibold text-[#374151]">
+              Onde assistir oficialmente no Brasil (YouTube aberto e Disney+)
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <BroadcastBadge broadcast={primaryBroadcast} />
+              {primaryBroadcast?.status === "confirmed" &&
+                primaryBroadcast.officialUrl && (
+                  <OfficialWatchLink
+                    href={primaryBroadcast.officialUrl}
+                    fixtureId={match.id}
+                    platform={primaryBroadcast.platform}
+                    placement="detail"
+                    label="Assistir no canal oficial"
+                    className="rounded-md bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14533E]"
+                  />
+                )}
+            </div>
+          </section>
+
           <div className="flex flex-wrap items-center gap-3">
-            <BroadcastBadge broadcast={primaryBroadcast} />
-            {primaryBroadcast?.status === "confirmed" &&
-              primaryBroadcast.officialUrl && (
-                <OfficialWatchLink
-                  href={primaryBroadcast.officialUrl}
-                  fixtureId={match.id}
-                  platform={primaryBroadcast.platform}
-                  placement="detail"
-                  label="Assistir no canal oficial ↗"
-                  className="inline-flex items-center rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:border-emerald-500/50"
-                />
-              )}
+            <SingleMatchMarkControl fixtureId={match.id} />
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <SingleMatchMarkControl fixtureId={match.id} />
         </div>
       </article>
     </>
@@ -137,7 +142,7 @@ export default function MatchDetailPage({
     <SiteShell>
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-zinc-400">
+          <div className="py-12 text-sm text-[#4B5563]">
             Carregando detalhes da partida...
           </div>
         }

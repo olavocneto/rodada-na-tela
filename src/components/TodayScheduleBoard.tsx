@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useMarkings } from "@/hooks/useMarkings";
 import { trackClientEvent } from "@/lib/analytics/client";
-import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
-import { AnalyticsTracker } from "./AnalyticsTracker";
+import {
+  buildMarathonSequence,
+  formatDurationMinutes,
+} from "@/lib/domain/marathon";
 import {
   buildTimelineSlots,
   filterMatches,
@@ -19,6 +21,8 @@ import {
   pickNextHighlightMatch,
 } from "@/lib/domain/schedule";
 import type { Partida, Plataforma } from "@/lib/domain/types";
+import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
+import { AnalyticsTracker } from "./AnalyticsTracker";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { MarkMatchButton } from "./MarkMatchButton";
 import { OfficialWatchLink } from "./OfficialWatchLink";
@@ -59,10 +63,10 @@ function FilterPill({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+      className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
         active
-          ? "bg-emerald-500 text-zinc-950"
-          : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
+          ? "bg-[#0F3D2E] text-white"
+          : "border border-[#D0D5DD] bg-white text-[#374151] hover:border-[#9CA3AF] hover:text-[#111827]"
       }`}
     >
       {label}
@@ -158,6 +162,11 @@ export function TodayScheduleBoard({
     [filteredMatches]
   );
 
+  const marathonPreview = useMemo(() => {
+    const marked = matches.filter((m) => markedSet.has(m.id));
+    return buildMarathonSequence(marked, matches);
+  }, [matches, markedSet]);
+
   const hasActiveFilters = Boolean(
     selectedDateKey ||
       selectedCompetition ||
@@ -186,380 +195,488 @@ export function TodayScheduleBoard({
     : false;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-16 lg:pb-0">
       <AnalyticsTracker pageType="schedule" />
+
+      {/* Placar de Destaque — único momento visual forte da página */}
       {highlightMatch && (
         <section
           aria-labelledby="proximo-jogo-heading"
-          className="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/70 via-zinc-900 to-zinc-950 p-6 shadow-xl"
+          className="rounded-lg bg-[#0F3D2E] p-5 text-white sm:p-7"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                Próxima partida da maratona
-              </span>
-              <Link
-                href={`/competicoes/${highlightMatch.competition.slug}`}
-                className="text-xs font-medium text-zinc-400 hover:text-emerald-300"
-              >
-                {highlightMatch.competition.name}
-                {highlightMatch.roundName ? ` · ${highlightMatch.roundName}` : ""}
-              </Link>
-            </div>
-            <div className="font-mono text-sm font-semibold text-emerald-300">
-              {formatBrasiliaTime(highlightMatch.effectiveKickoffAt)} (BRT) ·{" "}
-              <span suppressHydrationWarning>
-                {formatCountdown(highlightMatch.effectiveKickoffAt, nowMs)}
-              </span>
-            </div>
-          </div>
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+                <span className="rounded bg-white/15 px-2 py-0.5 font-semibold text-white">
+                  Próxima partida
+                </span>
+                <Link
+                  href={`/competicoes/${highlightMatch.competition.slug}`}
+                  className="font-medium hover:text-white hover:underline"
+                >
+                  {highlightMatch.competition.name}
+                </Link>
+                {highlightMatch.roundName && (
+                  <span className="text-white/70">
+                    {highlightMatch.roundName}
+                  </span>
+                )}
+              </div>
 
-          <div className="mt-5 flex flex-col justify-between gap-5 md:flex-row md:items-center">
-            <div>
               <h2
                 id="proximo-jogo-heading"
-                className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl"
+                className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
               >
                 <Link
                   href={`/jogos/${highlightMatch.slug}`}
-                  className="hover:text-emerald-300 transition"
+                  className="hover:underline"
                 >
-                  {highlightMatch.homeTeam.name}{" "}
-                  <span className="text-emerald-400">x</span>{" "}
+                  {highlightMatch.homeTeam.name} x{" "}
                   {highlightMatch.awayTeam.name}
                 </Link>
               </h2>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <BroadcastBadge broadcast={highlightBroadcast} />
+
+              <div className="flex flex-wrap items-center gap-3">
+                <BroadcastBadge broadcast={highlightBroadcast} onDark />
                 {highlightMatch.venueName && (
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-white/75">
                     {highlightMatch.venueName}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <MarkMatchButton
-                isMarked={highlightMarked}
-                isSaving={Boolean(pendingIds[highlightMatch.id])}
-                onClick={() => toggleMarking(highlightMatch.id)}
-                markedLabel="✓ Partida marcada"
-                unmarkedLabel="+ Marcar partida"
-                size="md"
-              />
-              {highlightBroadcast?.status === "confirmed" &&
-                highlightBroadcast.officialUrl && (
-                  <OfficialWatchLink
-                    href={highlightBroadcast.officialUrl}
-                    fixtureId={highlightMatch.id}
-                    platform={highlightBroadcast.platform}
-                    placement="hero"
-                    label="Onde assistir ↗"
-                    className="inline-flex items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800"
-                  />
-                )}
+            <div className="flex flex-col items-start gap-4 md:items-end">
+              <div className="md:text-right">
+                <p className="font-display text-3xl font-extrabold leading-none text-white tabular-nums sm:text-4xl">
+                  {formatBrasiliaTime(highlightMatch.effectiveKickoffAt)}
+                </p>
+                <p
+                  suppressHydrationWarning
+                  className="mt-1 text-xs font-medium text-white/80 tabular-nums"
+                >
+                  Horário de Brasília ({formatCountdown(highlightMatch.effectiveKickoffAt, nowMs)})
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <MarkMatchButton
+                  isMarked={highlightMarked}
+                  isSaving={Boolean(pendingIds[highlightMatch.id])}
+                  onClick={() => toggleMarking(highlightMatch.id)}
+                  markedLabel="Marcada"
+                  unmarkedLabel="Marcar partida"
+                  size="md"
+                  variant="inverse"
+                />
+                {highlightBroadcast?.status === "confirmed" &&
+                  highlightBroadcast.officialUrl && (
+                    <OfficialWatchLink
+                      href={highlightBroadcast.officialUrl}
+                      fixtureId={highlightMatch.id}
+                      platform={highlightBroadcast.platform}
+                      placement="hero"
+                      label="Assistir"
+                      className="rounded-md border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+                    />
+                  )}
+              </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* Barra de filtros da agenda */}
-      <PushConsentBanner markedCount={markedIds.length} />
+      {/* Grade principal (68%) + Painel lateral vivo da Maratona (32%) */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="space-y-6">
+          {/* Barra de filtros */}
+          <section aria-label="Filtros da agenda" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#111827]">
+                Grade de horários
+              </h2>
+              <p className="text-xs capitalize text-[#4B5563]">
+                {dateLabelPtBr} (horário de Brasília)
+              </p>
+            </div>
 
-      <section aria-label="Filtros da agenda" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-white">
-              Timeline —{" "}
-              <span className="capitalize text-zinc-300">{dateLabelPtBr}</span>
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Horário de Brasília (BRT) · Transmissões oficiais no Brasil
-              (YouTube aberto e Disney+)
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-xs text-zinc-300">
-            Sua Maratona:{" "}
-            <strong className="text-emerald-400">
-              {markedIds.length}{" "}
-              {markedIds.length === 1 ? "partida marcada" : "partidas marcadas"}
-            </strong>
-          </div>
-        </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <input
+                type="search"
+                value={teamQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTeamQuery(val);
+                  if (val.trim().length === 2) {
+                    trackClientEvent("filter_used", {
+                      properties: { filter: "club_search" },
+                    });
+                  }
+                }}
+                placeholder="Buscar clube (ex.: Flamengo)"
+                aria-label="Filtrar por clube"
+                className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#0F3D2E] focus:outline-none"
+              />
 
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <input
-            type="search"
-            value={teamQuery}
-            onChange={(e) => {
-              const val = e.target.value;
-              setTeamQuery(val);
-              if (val.trim().length === 2) {
-                trackClientEvent("filter_used", {
-                  properties: { filter: "club_search" },
-                });
-              }
-            }}
-            placeholder="Buscar clube (ex.: Flamengo)..."
-            aria-label="Filtrar por clube"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
-          />
+              {!hideCompetitionFilter && (
+                <select
+                  value={selectedCompetition}
+                  onChange={(e) => {
+                    setSelectedCompetition(e.target.value);
+                    trackClientEvent("filter_used", {
+                      properties: {
+                        filter: "competition",
+                        value: e.target.value || "all",
+                      },
+                    });
+                  }}
+                  aria-label="Filtrar por competição"
+                  className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+                >
+                  <option value="">Todas as competições</option>
+                  {availableCompetitions.map((comp) => (
+                    <option key={comp.slug} value={comp.slug}>
+                      {comp.name}
+                    </option>
+                  ))}
+                </select>
+              )}
 
-          {!hideCompetitionFilter && (
-            <select
-              value={selectedCompetition}
-              onChange={(e) => {
-                setSelectedCompetition(e.target.value);
-                trackClientEvent("filter_used", {
-                  properties: {
-                    filter: "competition",
-                    value: e.target.value || "all",
-                  },
-                });
-              }}
-              aria-label="Filtrar por competição"
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="">Todas as competições</option>
-              {availableCompetitions.map((comp) => (
-                <option key={comp.slug} value={comp.slug}>
-                  {comp.name}
-                </option>
-              ))}
-            </select>
-          )}
+              {availableDates.length > 1 && (
+                <select
+                  value={selectedDateKey}
+                  onChange={(e) => {
+                    setSelectedDateKey(e.target.value);
+                    trackClientEvent("filter_used", {
+                      properties: {
+                        filter: "date",
+                        value: e.target.value || "all",
+                      },
+                    });
+                  }}
+                  aria-label="Filtrar por data"
+                  className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+                >
+                  <option value="">Todas as datas</option>
+                  {availableDates.map((dk) => (
+                    <option key={dk} value={dk}>
+                      {formatBrasiliaDateLabel(
+                        new Date(`${dk}T12:00:00-03:00`)
+                      )}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
 
-          {availableDates.length > 1 && (
-            <select
-              value={selectedDateKey}
-              onChange={(e) => {
-                setSelectedDateKey(e.target.value);
-                trackClientEvent("filter_used", {
-                  properties: {
-                    filter: "date",
-                    value: e.target.value || "all",
-                  },
-                });
-              }}
-              aria-label="Filtrar por data"
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="">Todas as datas</option>
-              {availableDates.map((dk) => (
-                <option key={dk} value={dk}>
-                  {formatBrasiliaDateLabel(new Date(`${dk}T12:00:00-03:00`))}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <FilterPill
-            active={onlyAvailableNow}
-            onClick={() => {
-              setOnlyAvailableNow((v) => !v);
-              trackClientEvent("filter_used", {
-                properties: { filter: "available_now" },
-              });
-            }}
-            label="Disponível agora"
-          />
-          <FilterPill
-            active={onlyMarathon}
-            onClick={() => {
-              setOnlyMarathon((v) => !v);
-              trackClientEvent("filter_used", {
-                properties: { filter: "marathon" },
-              });
-            }}
-            label={`Minha Maratona (${markedIds.length})`}
-          />
-          {availableDates.length > 1 && (
-            <FilterPill
-              active={onlyWeekend}
-              onClick={() => {
-                setOnlyWeekend((v) => !v);
-                trackClientEvent("filter_used", {
-                  properties: { filter: "weekend" },
-                });
-              }}
-              label="Fim de semana"
-            />
-          )}
-          {!hidePlatformFilter && (
-            <>
+            <div className="flex flex-wrap gap-2">
               <FilterPill
-                active={selectedPlatform === "youtube"}
+                active={onlyAvailableNow}
                 onClick={() => {
-                  setSelectedPlatform((p) => (p === "youtube" ? "" : "youtube"));
+                  setOnlyAvailableNow((v) => !v);
                   trackClientEvent("filter_used", {
-                    properties: { filter: "platform", value: "youtube" },
+                    properties: { filter: "available_now" },
                   });
                 }}
-                label="YouTube — gratuito"
+                label="Disponível agora"
               />
               <FilterPill
-                active={selectedPlatform === "disney_plus"}
+                active={onlyMarathon}
                 onClick={() => {
-                  setSelectedPlatform((p) =>
-                    p === "disney_plus" ? "" : "disney_plus"
-                  );
+                  setOnlyMarathon((v) => !v);
                   trackClientEvent("filter_used", {
-                    properties: { filter: "platform", value: "disney_plus" },
+                    properties: { filter: "marathon" },
                   });
                 }}
-                label="Disney+ — requer assinatura"
+                label={`Minha Maratona (${markedIds.length})`}
               />
-            </>
-          )}
+              {availableDates.length > 1 && (
+                <FilterPill
+                  active={onlyWeekend}
+                  onClick={() => {
+                    setOnlyWeekend((v) => !v);
+                    trackClientEvent("filter_used", {
+                      properties: { filter: "weekend" },
+                    });
+                  }}
+                  label="Fim de semana"
+                />
+              )}
+              {!hidePlatformFilter && (
+                <>
+                  <FilterPill
+                    active={selectedPlatform === "youtube"}
+                    onClick={() => {
+                      setSelectedPlatform((p) =>
+                        p === "youtube" ? "" : "youtube"
+                      );
+                      trackClientEvent("filter_used", {
+                        properties: { filter: "platform", value: "youtube" },
+                      });
+                    }}
+                    label="YouTube (gratuito)"
+                  />
+                  <FilterPill
+                    active={selectedPlatform === "disney_plus"}
+                    onClick={() => {
+                      setSelectedPlatform((p) =>
+                        p === "disney_plus" ? "" : "disney_plus"
+                      );
+                      trackClientEvent("filter_used", {
+                        properties: {
+                          filter: "platform",
+                          value: "disney_plus",
+                        },
+                      });
+                    }}
+                    label="Disney+ (assinatura)"
+                  />
+                </>
+              )}
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="cursor-pointer rounded-full border border-zinc-700 px-3.5 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white"
-            >
-              Limpar filtros
-            </button>
-          )}
-        </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[#4B5563] underline underline-offset-4 hover:text-[#111827]"
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </div>
 
-        {feedbackError && (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
-          >
-            {feedbackError}
-          </p>
-        )}
-      </section>
-
-      {/* Timeline visual de partidas */}
-      <section aria-label="Lista de partidas">
-        {timelineSlots.length === 0 ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center">
-            <p className="text-sm font-medium text-zinc-300">
-              {onlyMarathon
-                ? "Você ainda não marcou nenhuma partida para sua maratona."
-                : "Nenhuma partida encontrada para os filtros selecionados."}
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="mt-3 cursor-pointer rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:border-emerald-500/50"
+            {feedbackError && (
+              <p
+                role="alert"
+                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
               >
-                Limpar filtros
-              </button>
+                {feedbackError}
+              </p>
             )}
-          </div>
-        ) : (
-          <ol className="space-y-6">
-            {timelineSlots.map((slot) => (
-              <li key={slot.kickoffAt} className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <time
-                    dateTime={slot.kickoffAt}
-                    className="inline-flex items-center rounded-lg bg-zinc-800 px-3 py-1 font-mono text-sm font-bold text-emerald-400"
+          </section>
+
+          {/* Grade vertical por horário em fundo branco com divisórias finas */}
+          <section aria-label="Lista de partidas">
+            {timelineSlots.length === 0 ? (
+              <div className="rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-left">
+                <p className="text-sm font-medium text-[#111827]">
+                  {onlyMarathon
+                    ? "Você ainda não marcou nenhuma partida nesta agenda."
+                    : "Nenhuma partida encontrada para os filtros selecionados."}
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="mt-3 cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:border-[#0F3D2E]"
                   >
-                    {availableDates.length > 1
-                      ? `${formatBrasiliaShortDate(slot.kickoffAt)} · ${slot.timeLabel}`
-                      : slot.timeLabel}
-                  </time>
-                  <div className="h-px flex-1 bg-zinc-800" />
-                  {slot.minutesSincePreviousSlot !== null && (
-                    <span className="text-xs font-medium text-zinc-400">
-                      {formatGapLabel(slot.minutesSincePreviousSlot)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-2">
-                  {slot.matches.map((match) => {
-                    const primaryBroadcast = getPrimaryBroadcast(
-                      match.broadcasts
-                    );
-                    const isMarked = markedSet.has(match.id);
-                    const isSaving = Boolean(pendingIds[match.id]);
-
-                    return (
-                      <article
-                        key={match.id}
-                        className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 transition ${
-                          isMarked
-                            ? "border-emerald-500/50 bg-emerald-950/20"
-                            : "border-zinc-800/90 bg-zinc-900/70 hover:border-zinc-700"
-                        }`}
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ol className="divide-y divide-[#E4E7EC] border-t border-b border-[#E4E7EC]">
+                {timelineSlots.map((slot) => (
+                  <li
+                    key={slot.kickoffAt}
+                    className="py-4 sm:grid sm:grid-cols-[88px_minmax(0,1fr)] sm:gap-4"
+                  >
+                    {/* Coluna dedicada de horário */}
+                    <div className="mb-2 sm:mb-0">
+                      <time
+                        dateTime={slot.kickoffAt}
+                        className="font-display text-2xl font-bold leading-none text-[#0F3D2E] tabular-nums"
                       >
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
-                            <Link
-                              href={`/competicoes/${match.competition.slug}`}
-                              className="font-semibold text-zinc-300 hover:text-emerald-300"
-                            >
-                              {match.competition.name}
-                            </Link>
-                            <span>
-                              {getMatchStatusLabel(match.effectiveStatus)}
-                            </span>
-                          </div>
+                        {slot.timeLabel}
+                      </time>
+                      {availableDates.length > 1 && (
+                        <p className="mt-0.5 text-xs text-[#4B5563] tabular-nums">
+                          {formatBrasiliaShortDate(slot.kickoffAt)}
+                        </p>
+                      )}
+                      {slot.minutesSincePreviousSlot !== null && (
+                        <p className="mt-1 text-[11px] text-[#6B7280]">
+                          {formatGapLabel(slot.minutesSincePreviousSlot)}
+                        </p>
+                      )}
+                    </div>
 
-                          <h3 className="text-lg font-bold text-white">
-                            <Link
-                              href={`/jogos/${match.slug}`}
-                              className="hover:text-emerald-300 transition"
-                            >
-                              {match.homeTeam.name}{" "}
-                              <span className="font-normal text-zinc-500">
-                                x
-                              </span>{" "}
-                              {match.awayTeam.name}
-                            </Link>
-                          </h3>
+                    {/* Partidas do mesmo horário */}
+                    <div className="divide-y divide-[#F2F4F7]">
+                      {slot.matches.map((match) => {
+                        const primaryBroadcast = getPrimaryBroadcast(
+                          match.broadcasts
+                        );
+                        const isMarked = markedSet.has(match.id);
+                        const isSaving = Boolean(pendingIds[match.id]);
 
-                          <div className="flex flex-wrap items-center gap-2">
-                            <BroadcastBadge broadcast={primaryBroadcast} />
-                          </div>
-                        </div>
+                        return (
+                          <article
+                            key={match.id}
+                            className={`flex flex-col justify-between gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center ${
+                              isMarked
+                                ? "-mx-2 rounded-md border-l-2 border-[#D97706] bg-[#FFFBEB] px-3 py-3"
+                                : ""
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
+                                <Link
+                                  href={`/competicoes/${match.competition.slug}`}
+                                  className="font-medium hover:text-[#0F3D2E] hover:underline"
+                                >
+                                  {match.competition.name}
+                                </Link>
+                                <span className="text-[#9CA3AF]">/</span>
+                                <span>
+                                  {getMatchStatusLabel(match.effectiveStatus)}
+                                </span>
+                              </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
-                          <MarkMatchButton
-                            isMarked={isMarked}
-                            isSaving={isSaving}
-                            onClick={() => toggleMarking(match.id)}
-                          />
+                              <h3 className="text-base font-bold text-[#111827] sm:text-lg">
+                                <Link
+                                  href={`/jogos/${match.slug}`}
+                                  className="hover:text-[#0F3D2E] hover:underline"
+                                >
+                                  {match.homeTeam.name} x {match.awayTeam.name}
+                                </Link>
+                              </h3>
 
-                          {primaryBroadcast?.status === "confirmed" &&
-                          primaryBroadcast.officialUrl ? (
-                            <OfficialWatchLink
-                              href={primaryBroadcast.officialUrl}
-                              fixtureId={match.id}
-                              platform={primaryBroadcast.platform}
-                              placement="card"
-                              label="Assistir oficial ↗"
-                              className="text-xs font-semibold text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-emerald-300"
-                            />
-                          ) : (
-                            <Link
-                              href={`/jogos/${match.slug}`}
-                              className="text-xs text-zinc-400 hover:text-emerald-300"
-                            >
-                              Detalhes →
-                            </Link>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <BroadcastBadge broadcast={primaryBroadcast} />
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-col sm:items-end">
+                              <MarkMatchButton
+                                isMarked={isMarked}
+                                isSaving={isSaving}
+                                onClick={() => toggleMarking(match.id)}
+                              />
+
+                              {primaryBroadcast?.status === "confirmed" &&
+                              primaryBroadcast.officialUrl ? (
+                                <OfficialWatchLink
+                                  href={primaryBroadcast.officialUrl}
+                                  fixtureId={match.id}
+                                  platform={primaryBroadcast.platform}
+                                  placement="card"
+                                  label="Assistir oficial"
+                                  className="text-xs font-medium text-[#374151] underline underline-offset-4 hover:text-[#0F3D2E]"
+                                />
+                              ) : (
+                                <Link
+                                  href={`/jogos/${match.slug}`}
+                                  className="text-xs font-medium text-[#4B5563] hover:text-[#0F3D2E] hover:underline"
+                                >
+                                  Detalhes
+                                </Link>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        {/* Painel lateral vivo da Maratona (desktop) */}
+        <aside
+          aria-label="Resumo da sua maratona"
+          className="space-y-4 rounded-lg border border-[#E4E7EC] bg-[#F2F4F7] p-4 lg:sticky lg:top-6"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-xl font-bold text-[#111827]">
+              Sua Maratona
+            </h2>
+            <span className="text-xs font-semibold text-[#0F3D2E] tabular-nums">
+              {marathonPreview.length}{" "}
+              {marathonPreview.length === 1 ? "partida" : "partidas"}
+            </span>
+          </div>
+
+          {marathonPreview.length === 0 ? (
+            <p className="text-xs leading-relaxed text-[#4B5563]">
+              Marque partidas na grade ao lado para montar sua sequência em
+              horário de Brasília e acompanhar os intervalos entre jogos.
+            </p>
+          ) : (
+            <ol className="space-y-2.5">
+              {marathonPreview.map(({ match, transitionFromPrevious }) => (
+                <li key={match.id} className="space-y-2">
+                  {transitionFromPrevious && (
+                    <p
+                      className={`pl-3 text-[11px] font-medium ${
+                        transitionFromPrevious.type === "overlap"
+                          ? "border-l-2 border-[#D97706] text-[#92400E]"
+                          : "border-l-2 border-[#D0D5DD] text-[#4B5563]"
+                      }`}
+                    >
+                      {transitionFromPrevious.type === "overlap"
+                        ? `Sobreposição de ${formatDurationMinutes(transitionFromPrevious.minutes)}`
+                        : `${formatDurationMinutes(transitionFromPrevious.minutes)} livres entre partidas`}
+                    </p>
+                  )}
+
+                  <div className="flex items-start justify-between gap-2 rounded-md border border-[#E4E7EC] bg-white p-2.5">
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold text-[#0F3D2E] tabular-nums">
+                        {formatBrasiliaTime(match.effectiveKickoffAt)}
+                      </p>
+                      <p className="truncate text-xs font-semibold text-[#111827]">
+                        {match.homeTeam.shortName} x {match.awayTeam.shortName}
+                      </p>
+                      <p className="truncate text-[11px] text-[#4B5563]">
+                        {match.competition.shortName}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleMarking(match.id)}
+                      className="cursor-pointer text-[11px] font-medium text-[#6B7280] hover:text-[#111827]"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <PushConsentBanner markedCount={markedIds.length} />
+
+          <Link
+            href="/minha-maratona"
+            className="block w-full rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-center text-xs font-semibold text-[#111827] transition hover:border-[#0F3D2E] hover:text-[#0F3D2E]"
+          >
+            Abrir Minha Maratona completa
+          </Link>
+        </aside>
+      </div>
+
+      {/* Barra fixa discreta no mobile quando houver partidas marcadas */}
+      {markedIds.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#D0D5DD] bg-white px-4 py-3 shadow-lg lg:hidden">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-[#111827]">
+              {markedIds.length}{" "}
+              {markedIds.length === 1
+                ? "partida na sua maratona"
+                : "partidas na sua maratona"}
+            </p>
+            <Link
+              href="/minha-maratona"
+              className="rounded-md bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-semibold text-white"
+            >
+              Ver sequência
+            </Link>
+          </div>
+        </div>
+      )}
 
       <AdSlotPlaceholder slotName="agenda-rodape" />
     </div>

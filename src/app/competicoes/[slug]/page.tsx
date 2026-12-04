@@ -69,13 +69,13 @@ async function CompetitionContent({
       />
 
       <div className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-          Competição · {data.competition.country}
+        <p className="text-xs font-semibold text-[#0F3D2E]">
+          {data.competition.country}
         </p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <h1 className="mt-1 font-display text-4xl font-extrabold tracking-tight text-[#111827] sm:text-5xl">
           {data.competition.name}
         </h1>
-        <p className="mt-1.5 text-sm text-zinc-400">
+        <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
           Próximas partidas em horário de Brasília e disponibilidade no YouTube
           aberto e Disney+.
         </p>

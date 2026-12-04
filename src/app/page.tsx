@@ -37,12 +37,12 @@ export default async function HomePage() {
       />
 
       <div className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <h1 className="font-display text-4xl font-extrabold tracking-tight text-[#111827] sm:text-5xl">
           Jogos de Hoje
         </h1>
-        <p className="mt-1.5 text-sm text-zinc-400">
-          Descubra qual partida assistir hoje, veja onde passa oficialmente e
-          marque suas partidas para montar sua maratona.
+        <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
+          Descubra onde assistir às partidas de hoje no YouTube aberto ou
+          Disney+ e monte sua sequência em horário de Brasília.
         </p>
       </div>
 

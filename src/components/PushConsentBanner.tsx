@@ -71,14 +71,14 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
 
   if (isIosSafari) {
     return (
-      <div className="rounded-2xl border border-sky-500/30 bg-sky-950/30 p-4 text-xs text-sky-100">
-        <p className="font-bold">
-          Quer receber lembrete 15 min antes no iPhone?
+      <div className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-3.5 text-xs text-[#1E3A8A]">
+        <p className="font-semibold">
+          Receber lembrete 15 min antes no iPhone
         </p>
-        <p className="mt-1 text-sky-200/90">
+        <p className="mt-1 text-[#1E40AF]">
           Toque em <strong>Compartilhar</strong> no Safari e escolha{" "}
           <strong>Adicionar à Tela de Início</strong>. Depois abra o app pela
-          Tela de Início para ativar as notificações.
+          Tela de Início para ativar os lembretes.
         </p>
       </div>
     );
@@ -88,9 +88,9 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
 
   if (subscribed && permission === "granted") {
     return (
-      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
-        ✓ Lembretes ativados! Você receberá lembretes 15 minutos antes das suas
-        partidas marcadas e se houver alteração de horário ou transmissão.
+      <div className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-medium text-[#065F46]">
+        Lembretes ativados. Avisaremos 15 minutos antes das suas partidas
+        marcadas e se houver alteração de horário ou transmissão.
       </div>
     );
   }
@@ -109,7 +109,7 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
 
       if (!vapidPublicKey) {
         setFeedback(
-          "Permissão concedida! Configure NEXT_PUBLIC_VAPID_PUBLIC_KEY para concluir o registro Web Push."
+          "Permissão concedida. Configure NEXT_PUBLIC_VAPID_PUBLIC_KEY para ativar o envio."
         );
         return;
       }
@@ -143,23 +143,22 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-zinc-900/80 p-4">
+    <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#D0D5DD] bg-white p-3.5 sm:flex-row sm:items-center">
       <div className="space-y-0.5 text-xs">
-        <p className="font-bold text-white">
-          Ativar lembrete 15 min antes do início?
+        <p className="font-semibold text-[#111827]">
+          Ativar lembrete 15 min antes do início
         </p>
-        <p className="text-zinc-400">
-          Avisamos antes da partida começar e se houver mudança de horário,
-          adiamento ou transmissão.
+        <p className="text-[#4B5563]">
+          Receba aviso antes do pontapé e em mudanças de horário ou transmissão.
         </p>
-        {feedback && <p className="text-amber-300 pt-1">{feedback}</p>}
+        {feedback && <p className="pt-1 text-[#B45309]">{feedback}</p>}
       </div>
 
       <button
         type="button"
         onClick={handleEnablePush}
         disabled={busy}
-        className="cursor-pointer rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+        className="shrink-0 cursor-pointer rounded-md bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
       >
         {busy ? "Ativando..." : "Ativar lembretes"}
       </button>

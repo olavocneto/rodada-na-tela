@@ -41,10 +41,10 @@ export default async function TomorrowPage() {
       />
 
       <div className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <h1 className="font-display text-4xl font-extrabold tracking-tight text-[#111827] sm:text-5xl">
           Jogos de Amanhã
         </h1>
-        <p className="mt-1.5 text-sm text-zinc-400">
+        <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
           Planeje sua maratona de amanhã ({schedule.dateLabelPtBr}) com horários
           de Brasília e transmissões oficiais.
         </p>

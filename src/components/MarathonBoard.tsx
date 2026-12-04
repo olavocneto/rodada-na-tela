@@ -54,8 +54,8 @@ export function MarathonBoard({
     <div className="space-y-6">
       <PushConsentBanner markedCount={markedSet.size} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+        <div className="inline-flex rounded-md border border-[#D0D5DD] bg-[#F2F4F7] p-0.5">
           {(
             [
               { id: "all", label: "Todos os dias" },
@@ -70,10 +70,10 @@ export function MarathonBoard({
                 type="button"
                 onClick={() => setMode(tab.id)}
                 aria-pressed={active}
-                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                    ? "bg-[#0F3D2E] text-white"
+                    : "text-[#4B5563] hover:text-[#111827]"
                 }`}
               >
                 {tab.label}
@@ -82,7 +82,7 @@ export function MarathonBoard({
           })}
         </div>
 
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs font-medium text-[#4B5563] tabular-nums">
           {sequence.length}{" "}
           {sequence.length === 1
             ? "partida na sequência"
@@ -91,12 +91,12 @@ export function MarathonBoard({
       </div>
 
       {!isLoaded ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-sm text-zinc-400">
+        <div className="rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-sm text-[#4B5563]">
           Carregando sua maratona...
         </div>
       ) : sequence.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center space-y-3">
-          <p className="text-sm font-medium text-zinc-300">
+        <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8">
+          <p className="text-sm font-medium text-[#111827]">
             Nenhuma partida marcada{" "}
             {mode === "saturday"
               ? "para o sábado"
@@ -107,7 +107,7 @@ export function MarathonBoard({
           </p>
           <Link
             href="/"
-            className="inline-flex items-center rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
+            className="inline-flex items-center rounded-md bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14533E]"
           >
             Explorar agenda e marcar partidas
           </Link>
@@ -119,49 +119,45 @@ export function MarathonBoard({
             return (
               <li key={match.id} className="space-y-3">
                 {transitionFromPrevious && (
-                  <div className="ml-4 border-l-2 border-zinc-800 pl-4 py-1 space-y-2">
+                  <div className="ml-4 space-y-2 border-l-2 border-dashed border-[#D0D5DD] py-1 pl-4">
                     {transitionFromPrevious.type === "overlap" ? (
-                      <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
-                        <span>
-                          ⚠ Sobreposição estimada de{" "}
-                          {formatDurationMinutes(transitionFromPrevious.minutes)}
-                        </span>
+                      <div className="inline-flex items-center rounded border border-[#F59E0B] bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E]">
+                        Sobreposição estimada de{" "}
+                        {formatDurationMinutes(transitionFromPrevious.minutes)}
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <div className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs text-zinc-300">
-                          <span>
-                            ⏱ Janela livre de{" "}
-                            <strong className="text-emerald-400">
-                              {formatDurationMinutes(
-                                transitionFromPrevious.minutes
-                              )}
-                            </strong>
-                          </span>
+                        <div className="inline-flex items-center rounded border border-[#E4E7EC] bg-[#F2F4F7] px-3 py-1 text-xs text-[#374151]">
+                          Janela livre de{" "}
+                          <strong className="ml-1 text-[#0F3D2E]">
+                            {formatDurationMinutes(
+                              transitionFromPrevious.minutes
+                            )}
+                          </strong>
                         </div>
 
                         {transitionFromPrevious.suggestions.length > 0 && (
-                          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 space-y-2">
-                            <p className="text-xs font-semibold text-zinc-400">
-                              Encaixar nesta janela livre:
+                          <div className="space-y-2 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] p-3">
+                            <p className="text-xs font-semibold text-[#374151]">
+                              Encaixar nesta janela livre
                             </p>
                             <div className="grid gap-2 sm:grid-cols-2">
                               {transitionFromPrevious.suggestions.map(
                                 (suggestion) => (
                                   <div
                                     key={suggestion.id}
-                                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2"
+                                    className="flex items-center justify-between gap-2 rounded border border-[#E4E7EC] bg-white px-3 py-2"
                                   >
                                     <div className="min-w-0">
-                                      <p className="truncate text-xs font-semibold text-white">
+                                      <p className="truncate text-xs font-semibold text-[#111827]">
                                         {suggestion.homeTeam.shortName} x{" "}
                                         {suggestion.awayTeam.shortName}
                                       </p>
-                                      <p className="text-[11px] text-zinc-400">
+                                      <p className="text-[11px] text-[#4B5563] tabular-nums">
                                         {formatBrasiliaTime(
                                           suggestion.effectiveKickoffAt
                                         )}{" "}
-                                        · {suggestion.competition.shortName}
+                                        ({suggestion.competition.shortName})
                                       </p>
                                     </div>
                                     <button
@@ -172,9 +168,9 @@ export function MarathonBoard({
                                       disabled={Boolean(
                                         pendingIds[suggestion.id]
                                       )}
-                                      className="shrink-0 cursor-pointer rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30"
+                                      className="shrink-0 cursor-pointer rounded bg-[#0F3D2E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#14533E]"
                                     >
-                                      + Encaixar
+                                      Encaixar
                                     </button>
                                   </div>
                                 )
@@ -187,35 +183,32 @@ export function MarathonBoard({
                   </div>
                 )}
 
-                <article className="flex flex-col justify-between gap-4 rounded-2xl border border-emerald-500/40 bg-emerald-950/20 p-5 sm:flex-row sm:items-center">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                      <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono font-bold text-emerald-400">
-                        {formatBrasiliaShortDate(match.effectiveKickoffAt)} ·{" "}
+                <article className="flex flex-col justify-between gap-4 rounded-lg border border-[#E4E7EC] border-l-4 border-l-[#D97706] bg-white p-4 sm:flex-row sm:items-center sm:p-5">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
+                      <span className="font-display text-base font-bold text-[#0F3D2E] tabular-nums">
+                        {formatBrasiliaShortDate(match.effectiveKickoffAt)}{" "}
                         {formatBrasiliaTime(match.effectiveKickoffAt)}
                       </span>
+                      <span className="text-[#9CA3AF]">/</span>
                       <Link
                         href={`/competicoes/${match.competition.slug}`}
-                        className="font-semibold text-zinc-300 hover:text-emerald-300"
+                        className="font-medium hover:text-[#0F3D2E] hover:underline"
                       >
                         {match.competition.name}
                       </Link>
                     </div>
 
-                    <h2 className="text-xl font-bold text-white">
+                    <h2 className="text-lg font-bold text-[#111827] sm:text-xl">
                       <Link
                         href={`/jogos/${match.slug}`}
-                        className="hover:text-emerald-300 transition"
+                        className="hover:text-[#0F3D2E] hover:underline"
                       >
-                        {match.homeTeam.name}{" "}
-                        <span className="font-normal text-zinc-500">x</span>{" "}
-                        {match.awayTeam.name}
+                        {match.homeTeam.name} x {match.awayTeam.name}
                       </Link>
                     </h2>
 
-                    <BroadcastBadge
-                      broadcast={primaryBroadcast}
-                    />
+                    <BroadcastBadge broadcast={primaryBroadcast} />
                   </div>
 
                   <div className="flex items-center gap-3">

@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Barlow_Condensed, DM_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const barlowCondensed = Barlow_Condensed({
+  variable: "--font-display",
   subsets: ["latin"],
+  weight: ["600", "700", "800"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const dmSans = DM_Sans({
+  variable: "--font-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -21,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | Rodada na Tela",
   },
   description:
-    "Agenda brasileira de futebol em horário de Brasília. Descubra qual jogo assistir hoje no YouTube aberto ou Disney+, monte sua maratona e receba lembretes antes do início.",
+    "Agenda brasileira de futebol em horário de Brasília. Descubra qual partida assistir hoje no YouTube aberto ou Disney+, monte sua maratona e receba lembretes antes do início.",
   openGraph: {
     type: "website",
     locale: "pt_BR",
@@ -33,9 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${barlowCondensed.variable} ${dmSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-zinc-950 text-zinc-100 flex flex-col">
+      <body className="min-h-full bg-white text-[#111827] font-sans flex flex-col">
         {children}
       </body>
     </html>
