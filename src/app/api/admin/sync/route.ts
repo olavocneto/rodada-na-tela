@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+import { getAuthenticatedAdmin } from "@/lib/admin/auth";
+import { invalidateScheduleCaches } from "@/lib/admin/cache";
+import { fetchApiFootballFixturesByDate } from "@/lib/sync/api-football";
+import { runFixturesSync } from "@/lib/sync/run-sync";
+import { createSupabaseSyncStore } from "@/lib/sync/supabase-store";
+
+export async function POST() {
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
+
+  const apiKey = process.env.API_FOOTBALL_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "API_FOOTBALL_KEY não configurada no servidor." },
+      { status: 500 }
+    );
+  }
+
+  const store = createSupabaseSyncStore();
+  const result = await runFixturesSync({
+    jobName: "sync-fixtures-manual",
+    fetchFixturesByDate: (dateKey) =>
+      fetchApiFootballFixturesByDate(dateKey, apiKey),
+    store,
+  });
+
+  if (result.status === "succeeded") {
+    invalidateScheduleCaches();
+  }
+
+  return NextResponse.json(result, {
+    status: result.status === "succeeded" ? 200 : 502,
+  });
+}
