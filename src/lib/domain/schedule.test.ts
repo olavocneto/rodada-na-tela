@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import { createSeedMatchesForDate } from "@/lib/data/seed-fixtures";
 import {
   brasiliaLocalToUtcIso,
+  buildSingleMatchJsonLd,
   buildSportsEventJsonLd,
   buildTimelineSlots,
+  filterMatches,
   formatBrasiliaTime,
   getBrasiliaDateKey,
   getBrasiliaDayUtcBounds,
   getBroadcastStateLabel,
   getPlatformDisplay,
+  getTomorrowDateKey,
+  getWeekendDateKeys,
   isMatchAvailableNow,
   pickNextHighlightMatch,
   resolveFixtureWithOverrides,
@@ -157,5 +161,49 @@ describe("Marathon timeline, next highlight & SportsEvent JSON-LD", () => {
     expect(jsonLd.itemListElement[0].item.broadcastOfEvent?.url).toBe(
       "https://www.disneyplus.com/pt-br"
     );
+  });
+});
+
+describe("Date windows & schedule filters (#3)", () => {
+  it("computes tomorrow and upcoming weekend date keys in Brasília timezone", () => {
+    const friday = new Date("2026-12-04T15:00:00.000Z"); // Sexta-feira BRT
+    expect(getTomorrowDateKey(friday)).toBe("2026-12-05");
+    expect(getWeekendDateKeys(friday)).toEqual(["2026-12-05", "2026-12-06"]);
+
+    const sunday = new Date("2026-12-06T15:00:00.000Z"); // Domingo BRT
+    expect(getWeekendDateKeys(sunday)).toEqual(["2026-12-05", "2026-12-06"]);
+  });
+
+  it("filters matches by competition, club, platform, and Disponível Agora", () => {
+    const matches = createSeedMatchesForDate("2026-12-04");
+    const at1310Brt = new Date(brasiliaLocalToUtcIso("2026-12-04", "13:10"));
+
+    expect(
+      filterMatches(matches, { competitionSlug: "campeonato-paulista" })
+    ).toHaveLength(1);
+
+    expect(filterMatches(matches, { teamQuery: "flamengo" })).toHaveLength(1);
+
+    expect(filterMatches(matches, { platform: "youtube" })).toHaveLength(2);
+
+    const availableNow = filterMatches(
+      matches,
+      { availableNow: true },
+      at1310Brt
+    );
+    expect(availableNow).toHaveLength(1);
+    expect(availableNow[0].homeTeam.name).toBe("Arsenal");
+  });
+
+  it("builds SportsEvent JSON-LD for an individual match page", () => {
+    const match = createSeedMatchesForDate("2026-12-04")[1];
+    const jsonLd = buildSingleMatchJsonLd(match, "https://rodadanatela.com.br");
+
+    expect(jsonLd["@type"]).toBe("SportsEvent");
+    expect(jsonLd.name).toBe("Bayern de Munique x Borussia Dortmund");
+    expect(jsonLd.url).toBe(
+      `https://rodadanatela.com.br/jogos/${match.slug}`
+    );
+    expect(jsonLd.broadcastOfEvent?.url).toBe("https://www.youtube.com/@CazeTV");
   });
 });

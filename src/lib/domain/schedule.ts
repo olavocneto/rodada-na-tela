@@ -72,6 +72,95 @@ export function getBrasiliaDayUtcBounds(dateKey: string): {
   };
 }
 
+/**
+ * Adds N calendar days to a Brasília YYYY-MM-DD date key.
+ */
+export function addDaysToBrasiliaDateKey(dateKey: string, days: number): string {
+  const base = new Date(`${dateKey}T12:00:00-03:00`);
+  const shifted = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+  return getBrasiliaDateKey(shifted);
+}
+
+/**
+ * Returns tomorrow's YYYY-MM-DD date key in Brasília timezone.
+ */
+export function getTomorrowDateKey(now: Date = new Date()): string {
+  return addDaysToBrasiliaDateKey(getBrasiliaDateKey(now), 1);
+}
+
+/**
+ * Returns [Saturday, Sunday] YYYY-MM-DD date keys for the current/upcoming weekend in Brasília.
+ */
+export function getWeekendDateKeys(now: Date = new Date()): [string, string] {
+  const todayKey = getBrasiliaDateKey(now);
+  const weekday = new Date(`${todayKey}T12:00:00-03:00`).getUTCDay(); // 0=Sun .. 6=Sat
+  const daysToSaturday = weekday === 0 ? -1 : 6 - weekday;
+  const saturdayKey = addDaysToBrasiliaDateKey(todayKey, daysToSaturday);
+  const sundayKey = addDaysToBrasiliaDateKey(saturdayKey, 1);
+  return [saturdayKey, sundayKey];
+}
+
+export interface ScheduleFilterOptions {
+  dateKey?: string;
+  competitionSlug?: string;
+  teamQuery?: string;
+  platform?: Plataforma;
+  availableNow?: boolean;
+  weekendOnly?: boolean;
+}
+
+/**
+ * Filters matches by Brasília date, competition, club query, confirmed platform,
+ * Disponível Agora, or weekend window.
+ */
+export function filterMatches(
+  matches: Partida[],
+  filters: ScheduleFilterOptions,
+  now: Date = new Date()
+): Partida[] {
+  const normalizedQuery = filters.teamQuery?.trim().toLowerCase() ?? "";
+  const weekendKeys = filters.weekendOnly
+    ? new Set(getWeekendDateKeys(now))
+    : null;
+
+  return matches.filter((match) => {
+    if (filters.dateKey) {
+      const matchDateKey = getBrasiliaDateKey(new Date(match.effectiveKickoffAt));
+      if (matchDateKey !== filters.dateKey) return false;
+    }
+
+    if (weekendKeys) {
+      const matchDateKey = getBrasiliaDateKey(new Date(match.effectiveKickoffAt));
+      if (!weekendKeys.has(matchDateKey)) return false;
+    }
+
+    if (
+      filters.competitionSlug &&
+      match.competition.slug !== filters.competitionSlug
+    ) {
+      return false;
+    }
+
+    if (normalizedQuery) {
+      const haystack = `${match.homeTeam.name} ${match.homeTeam.shortName} ${match.awayTeam.name} ${match.awayTeam.shortName}`.toLowerCase();
+      if (!haystack.includes(normalizedQuery)) return false;
+    }
+
+    if (filters.platform) {
+      const hasPlatform = match.broadcasts.some(
+        (b) => b.status === "confirmed" && b.platform === filters.platform
+      );
+      if (!hasPlatform) return false;
+    }
+
+    if (filters.availableNow && !isMatchAvailableNow(match, now)) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
 export function getPlatformDisplay(platform: Plataforma): {
   name: string;
   accessLabel: string;
@@ -242,8 +331,13 @@ export function buildTimelineSlots(matches: Partida[]): SlotTimeline[] {
 
   const slots: SlotTimeline[] = [];
   for (const match of sorted) {
+    const dateKey = getBrasiliaDateKey(new Date(match.effectiveKickoffAt));
     const timeLabel = formatBrasiliaTime(match.effectiveKickoffAt);
-    const existing = slots.find((s) => s.timeLabel === timeLabel);
+    const existing = slots.find(
+      (s) =>
+        getBrasiliaDateKey(new Date(s.kickoffAt)) === dateKey &&
+        s.timeLabel === timeLabel
+    );
     if (existing) {
       existing.matches.push(match);
     } else {
@@ -280,56 +374,73 @@ export function formatGapLabel(minutes: number): string {
 }
 
 /**
- * Builds schema.org ItemList of SportsEvent JSON-LD for SEO on today's schedule page.
+ * Builds schema.org SportsEvent JSON-LD for a single match page.
  */
-export function buildSportsEventJsonLd(matches: Partida[], siteUrl: string) {
+export function buildSingleMatchJsonLd(match: Partida, siteUrl: string) {
   const baseUrl = siteUrl.replace(/\/$/, "");
+  const primary = getPrimaryBroadcast(match.broadcasts);
+  const eventStatus =
+    match.effectiveStatus === "cancelled"
+      ? "https://schema.org/EventCancelled"
+      : match.effectiveStatus === "postponed"
+        ? "https://schema.org/EventPostponed"
+        : "https://schema.org/EventScheduled";
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "SportsEvent" as const,
+    name: `${match.homeTeam.name} x ${match.awayTeam.name}`,
+    startDate: match.effectiveKickoffAt,
+    eventStatus,
+    sport: "Soccer",
+    url: `${baseUrl}/jogos/${match.slug}`,
+    competitor: [
+      { "@type": "SportsTeam", name: match.homeTeam.name },
+      { "@type": "SportsTeam", name: match.awayTeam.name },
+    ],
+    ...(match.venueName
+      ? {
+          location: {
+            "@type": "Place",
+            name: match.venueName,
+          },
+        }
+      : {}),
+    ...(primary?.status === "confirmed" && primary.officialUrl
+      ? {
+          broadcastOfEvent: {
+            "@type": "BroadcastEvent",
+            name:
+              primary.channelName ??
+              getPlatformDisplay(primary.platform!).fullLabel,
+            isLiveBroadcast: true,
+            url: primary.officialUrl,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * Builds schema.org ItemList of SportsEvent JSON-LD for SEO on schedule pages.
+ */
+export function buildSportsEventJsonLd(
+  matches: Partida[],
+  siteUrl: string,
+  listName: string = "Jogos de Hoje — Rodada na Tela"
+) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: "Jogos de Hoje — Rodada na Tela",
+    name: listName,
     itemListElement: matches.map((match, index) => {
-      const primary = getPrimaryBroadcast(match.broadcasts);
-      const eventStatus =
-        match.effectiveStatus === "cancelled"
-          ? "https://schema.org/EventCancelled"
-          : match.effectiveStatus === "postponed"
-            ? "https://schema.org/EventPostponed"
-            : "https://schema.org/EventScheduled";
-
+      const event = buildSingleMatchJsonLd(match, siteUrl);
+      const { "@context": _ctx, ...itemWithoutContext } = event;
+      void _ctx;
       return {
         "@type": "ListItem",
         position: index + 1,
-        item: {
-          "@type": "SportsEvent",
-          name: `${match.homeTeam.name} x ${match.awayTeam.name}`,
-          startDate: match.effectiveKickoffAt,
-          eventStatus,
-          sport: "Soccer",
-          url: `${baseUrl}/jogos/${match.slug}`,
-          competitor: [
-            { "@type": "SportsTeam", name: match.homeTeam.name },
-            { "@type": "SportsTeam", name: match.awayTeam.name },
-          ],
-          ...(match.venueName
-            ? {
-                location: {
-                  "@type": "Place",
-                  name: match.venueName,
-                },
-              }
-            : {}),
-          ...(primary?.status === "confirmed" && primary.officialUrl
-            ? {
-                broadcastOfEvent: {
-                  "@type": "BroadcastEvent",
-                  name: primary.channelName ?? getPlatformDisplay(primary.platform!).fullLabel,
-                  isLiveBroadcast: true,
-                  url: primary.officialUrl,
-                },
-              }
-            : {}),
-        },
+        item: itemWithoutContext,
       };
     }),
   };

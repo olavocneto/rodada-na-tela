@@ -2,19 +2,25 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
+  addDaysToBrasiliaDateKey,
   formatBrasiliaDateLabel,
   getBrasiliaDateKey,
   getBrasiliaDayUtcBounds,
+  sortMatchesByKickoff,
 } from "../domain/schedule";
 import type {
   AgendaDoDia,
+  Competicao,
   EstadoTransmissao,
   Partida,
   Plataforma,
   SituacaoPartida,
   Transmissao,
 } from "../domain/types";
-import { createSeedMatchesForDate } from "./seed-fixtures";
+import {
+  createSeedMatchesForDate,
+  SEED_COMPETITIONS,
+} from "./seed-fixtures";
 
 interface LocalStoreSchema {
   markingsByDevice: Record<string, string[]>;
@@ -168,40 +174,43 @@ function mapSupabaseFixture(row: SupabaseFixtureRow): Partida {
   };
 }
 
+const FIXTURE_SELECT_QUERY = `
+  id,
+  api_football_fixture_id,
+  slug,
+  round_name,
+  venue_name,
+  synced_kickoff_at,
+  synced_status,
+  effective_kickoff_at,
+  effective_status,
+  home_score,
+  away_score,
+  needs_review,
+  last_synced_at,
+  competition:competitions!inner(id, slug, name, short_name, country, default_platform, default_channel_name),
+  home_team:teams!fixtures_home_team_id_fkey(id, slug, name, short_name),
+  away_team:teams!fixtures_away_team_id_fkey(id, slug, name, short_name),
+  broadcasts(id, status, platform, channel_name, official_url, region_code, is_manual_override, verified_at)
+`;
+
 /**
- * Loads today's schedule (in Brasília timezone) from Supabase PostgreSQL,
- * falling back to the local seed fixtures when Supabase is not configured.
+ * Loads schedule for a specific Brasília calendar date (YYYY-MM-DD).
  */
-export async function getTodaySchedule(now: Date = new Date()): Promise<AgendaDoDia> {
-  const dateKeyBrt = getBrasiliaDateKey(now);
-  const dateLabelPtBr = formatBrasiliaDateLabel(now);
+export async function getScheduleForDate(
+  dateKeyBrt: string,
+  now: Date = new Date()
+): Promise<AgendaDoDia> {
+  const dateLabelPtBr = formatBrasiliaDateLabel(
+    new Date(`${dateKeyBrt}T12:00:00-03:00`)
+  );
   const { startUtc, endUtc } = getBrasiliaDayUtcBounds(dateKeyBrt);
 
   const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("fixtures")
-      .select(
-        `
-        id,
-        api_football_fixture_id,
-        slug,
-        round_name,
-        venue_name,
-        synced_kickoff_at,
-        synced_status,
-        effective_kickoff_at,
-        effective_status,
-        home_score,
-        away_score,
-        needs_review,
-        last_synced_at,
-        competition:competitions!inner(id, slug, name, short_name, country, default_platform, default_channel_name),
-        home_team:teams!fixtures_home_team_id_fkey(id, slug, name, short_name),
-        away_team:teams!fixtures_away_team_id_fkey(id, slug, name, short_name),
-        broadcasts(id, status, platform, channel_name, official_url, region_code, is_manual_override, verified_at)
-      `
-      )
+      .select(FIXTURE_SELECT_QUERY)
       .gte("effective_kickoff_at", startUtc)
       .lt("effective_kickoff_at", endUtc)
       .order("effective_kickoff_at", { ascending: true });
@@ -223,6 +232,106 @@ export async function getTodaySchedule(now: Date = new Date()): Promise<AgendaDo
     generatedAtIso: now.toISOString(),
     matches: createSeedMatchesForDate(dateKeyBrt),
   };
+}
+
+/**
+ * Loads today's schedule (in Brasília timezone) from Supabase PostgreSQL,
+ * falling back to the local seed fixtures when Supabase is not configured.
+ */
+export async function getTodaySchedule(
+  now: Date = new Date()
+): Promise<AgendaDoDia> {
+  return getScheduleForDate(getBrasiliaDateKey(now), now);
+}
+
+/**
+ * Loads matches across multiple upcoming Brasília days (used for weekend, platform, and competition pages).
+ */
+export async function getUpcomingSchedule(
+  days: number = 7,
+  now: Date = new Date()
+): Promise<Partida[]> {
+  const startDateKey = getBrasiliaDateKey(now);
+  const endDateKey = addDaysToBrasiliaDateKey(startDateKey, days);
+  const { startUtc } = getBrasiliaDayUtcBounds(startDateKey);
+  const { endUtc } = getBrasiliaDayUtcBounds(endDateKey);
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("fixtures")
+      .select(FIXTURE_SELECT_QUERY)
+      .gte("effective_kickoff_at", startUtc)
+      .lt("effective_kickoff_at", endUtc)
+      .order("effective_kickoff_at", { ascending: true });
+
+    if (!error && data) {
+      const rows = data as unknown as SupabaseFixtureRow[];
+      return rows.map(mapSupabaseFixture);
+    }
+  }
+
+  const allMatches: Partida[] = [];
+  for (let i = 0; i < days; i++) {
+    const dateKey = addDaysToBrasiliaDateKey(startDateKey, i);
+    allMatches.push(...createSeedMatchesForDate(dateKey));
+  }
+  return sortMatchesByKickoff(allMatches);
+}
+
+export async function getActiveCompetitions(): Promise<Competicao[]> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("competitions")
+      .select(
+        "id, slug, name, short_name, country, default_platform, default_channel_name"
+      )
+      .eq("is_active", true)
+      .order("display_order", { ascending: true });
+
+    if (!error && data) {
+      return data.map((row) => ({
+        id: row.id as string,
+        slug: row.slug as string,
+        name: row.name as string,
+        shortName: row.short_name as string,
+        country: row.country as string,
+        defaultPlatform: row.default_platform as Plataforma | null,
+        defaultChannelName: row.default_channel_name as string | null,
+      }));
+    }
+  }
+
+  return SEED_COMPETITIONS;
+}
+
+export async function getCompetitionBySlug(
+  slug: string
+): Promise<Competicao | null> {
+  const competitions = await getActiveCompetitions();
+  return competitions.find((c) => c.slug === slug) ?? null;
+}
+
+export async function getMatchBySlug(
+  slug: string,
+  now: Date = new Date()
+): Promise<Partida | null> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("fixtures")
+      .select(FIXTURE_SELECT_QUERY)
+      .eq("slug", slug)
+      .maybeSingle();
+
+    if (!error && data) {
+      return mapSupabaseFixture(data as unknown as SupabaseFixtureRow);
+    }
+  }
+
+  const upcoming = await getUpcomingSchedule(7, now);
+  return upcoming.find((m) => m.slug === slug) ?? null;
 }
 
 /**

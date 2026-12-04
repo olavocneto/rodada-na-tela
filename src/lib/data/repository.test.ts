@@ -3,8 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  getActiveCompetitions,
   getMarkedFixtureIds,
+  getMatchBySlug,
+  getScheduleForDate,
   getTodaySchedule,
+  getUpcomingSchedule,
   setFixtureMarking,
 } from "./repository";
 
@@ -44,5 +48,24 @@ describe("Repository local persistence & today schedule", () => {
     expect(afterUnmark).toEqual([]);
 
     await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it("loads schedule for tomorrow, upcoming window, competitions, and match by slug", async () => {
+    const fixedNow = new Date("2026-12-04T15:00:00.000Z");
+    const tomorrow = await getScheduleForDate("2026-12-05", fixedNow);
+    expect(tomorrow.dateKeyBrt).toBe("2026-12-05");
+    expect(tomorrow.matches.length).toBeGreaterThanOrEqual(4);
+
+    const upcoming = await getUpcomingSchedule(3, fixedNow);
+    expect(upcoming.length).toBeGreaterThanOrEqual(12);
+
+    const competitions = await getActiveCompetitions();
+    expect(competitions.some((c) => c.slug === "brasileirao-serie-a")).toBe(
+      true
+    );
+
+    const firstSlug = tomorrow.matches[0].slug;
+    const found = await getMatchBySlug(firstSlug, fixedNow);
+    expect(found?.slug).toBe(firstSlug);
   });
 });
