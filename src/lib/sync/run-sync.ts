@@ -1,0 +1,172 @@
+import { resolveFixtureWithOverrides } from "../domain/schedule";
+import type { CorrecaoManual, Plataforma, SituacaoPartida } from "../domain/types";
+import {
+  buildBatchDateWindow,
+  detectFixtureChanges,
+  normalizeApiFootballFixture,
+  type ApiFootballRawFixture,
+  type FixtureChangeEvent,
+  type NormalizedFixture,
+} from "./api-football";
+
+export interface ActiveCompetitionRule {
+  id: string;
+  defaultPlatform: Plataforma | null;
+  defaultChannelName: string | null;
+  defaultOfficialUrl: string | null;
+}
+
+export interface ExistingFixtureSnapshot {
+  id: string;
+  syncedKickoffAt: string;
+  syncedStatus: SituacaoPartida;
+  effectiveKickoffAt: string;
+  effectiveStatus: SituacaoPartida;
+  activeOverrides: CorrecaoManual[];
+}
+
+export interface SyncStoreAdapter {
+  getActiveCompetitionsByLeagueId: () => Promise<
+    Map<number, ActiveCompetitionRule>
+  >;
+  getExistingFixtureByApiId: (
+    apiFootballFixtureId: number
+  ) => Promise<ExistingFixtureSnapshot | null>;
+  upsertFixture: (
+    input: NormalizedFixture & {
+      competitionId: string;
+      effectiveKickoffAt: string;
+      effectiveStatus: SituacaoPartida;
+      needsReview: boolean;
+      lastSyncedAt: string;
+    }
+  ) => Promise<{ fixtureId: string }>;
+  ensureDefaultBroadcast: (
+    fixtureId: string,
+    rule: ActiveCompetitionRule
+  ) => Promise<void>;
+  recordChangeEvents: (
+    fixtureId: string,
+    events: FixtureChangeEvent[]
+  ) => Promise<void>;
+  startSyncRun: (jobName: string) => Promise<string>;
+  finishSyncRun: (
+    runId: string,
+    result: {
+      status: "succeeded" | "failed";
+      requestsUsed: number;
+      fixturesUpserted: number;
+      changesDetected: number;
+      errorMessage?: string;
+    }
+  ) => Promise<void>;
+}
+
+export async function runFixturesSync(params: {
+  now?: Date;
+  daysAhead?: number;
+  jobName?: string;
+  fetchFixturesByDate: (dateKey: string) => Promise<ApiFootballRawFixture[]>;
+  store: SyncStoreAdapter;
+}) {
+  const now = params.now ?? new Date();
+  const daysAhead = params.daysAhead ?? 7;
+  const jobName = params.jobName ?? "sync-fixtures";
+  const runId = await params.store.startSyncRun(jobName);
+
+  let requestsUsed = 0;
+  let fixturesUpserted = 0;
+  let changesDetected = 0;
+
+  try {
+    const activeCompetitions =
+      await params.store.getActiveCompetitionsByLeagueId();
+    const dates = buildBatchDateWindow(now, daysAhead);
+
+    for (const dateKey of dates) {
+      const rawFixtures = await params.fetchFixturesByDate(dateKey);
+      requestsUsed += 1;
+
+      for (const raw of rawFixtures) {
+        const rule = activeCompetitions.get(raw.league.id);
+        if (!rule) continue;
+
+        const normalized = normalizeApiFootballFixture(raw);
+        const existing = await params.store.getExistingFixtureByApiId(
+          normalized.apiFootballFixtureId
+        );
+
+        const resolved = existing
+          ? resolveFixtureWithOverrides({
+              previousSyncedKickoffAt: existing.syncedKickoffAt,
+              previousSyncedStatus: existing.syncedStatus,
+              incomingSyncedKickoffAt: normalized.syncedKickoffAt,
+              incomingSyncedStatus: normalized.syncedStatus,
+              activeOverrides: existing.activeOverrides,
+            })
+          : {
+              effectiveKickoffAt: normalized.syncedKickoffAt,
+              effectiveStatus: normalized.syncedStatus,
+              needsReview: false,
+            };
+
+        const { fixtureId } = await params.store.upsertFixture({
+          ...normalized,
+          competitionId: rule.id,
+          effectiveKickoffAt: resolved.effectiveKickoffAt,
+          effectiveStatus: resolved.effectiveStatus,
+          needsReview: resolved.needsReview,
+          lastSyncedAt: now.toISOString(),
+        });
+        fixturesUpserted += 1;
+
+        await params.store.ensureDefaultBroadcast(fixtureId, rule);
+
+        if (existing) {
+          const events = detectFixtureChanges({
+            previousEffectiveKickoffAt: existing.effectiveKickoffAt,
+            previousEffectiveStatus: existing.effectiveStatus,
+            nextEffectiveKickoffAt: resolved.effectiveKickoffAt,
+            nextEffectiveStatus: resolved.effectiveStatus,
+          });
+          if (events.length > 0) {
+            await params.store.recordChangeEvents(fixtureId, events);
+            changesDetected += events.length;
+          }
+        }
+      }
+    }
+
+    await params.store.finishSyncRun(runId, {
+      status: "succeeded",
+      requestsUsed,
+      fixturesUpserted,
+      changesDetected,
+    });
+
+    return {
+      status: "succeeded" as const,
+      requestsUsed,
+      fixturesUpserted,
+      changesDetected,
+    };
+  } catch (err) {
+    const errorMessage =
+      err instanceof Error ? err.message : "Erro desconhecido no sync";
+    await params.store.finishSyncRun(runId, {
+      status: "failed",
+      requestsUsed,
+      fixturesUpserted,
+      changesDetected,
+      errorMessage,
+    });
+
+    return {
+      status: "failed" as const,
+      requestsUsed,
+      fixturesUpserted,
+      changesDetected,
+      errorMessage,
+    };
+  }
+}
