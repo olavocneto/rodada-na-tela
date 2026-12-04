@@ -3,10 +3,7 @@ import {
   getActiveCompetitions,
   getUpcomingSchedule,
 } from "@/lib/data/repository";
-
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-).replace(/\/$/, "");
+import { SITE_URL } from "@/lib/seo/metadata";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [competitions, matches] = await Promise.all([

@@ -6,6 +6,7 @@ import {
   buildTimelineSlots,
   filterMatches,
   formatBrasiliaDateLabel,
+  formatBrasiliaShortDate,
   formatBrasiliaTime,
   formatGapLabel,
   getBrasiliaDateKey,
@@ -46,6 +47,31 @@ function updateMarkedIdsList(
   return marked
     ? Array.from(new Set([...prev, fixtureId]))
     : prev.filter((id) => id !== fixtureId);
+}
+
+function FilterPill({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+        active
+          ? "bg-emerald-500 text-zinc-950"
+          : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
+      }`}
+    >
+      {label}
+    </button>
+  );
 }
 
 export function TodayScheduleBoard({
@@ -358,80 +384,41 @@ export function TodayScheduleBoard({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
+          <FilterPill
+            active={onlyAvailableNow}
             onClick={() => setOnlyAvailableNow((v) => !v)}
-            aria-pressed={onlyAvailableNow}
-            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              onlyAvailableNow
-                ? "bg-emerald-500 text-zinc-950"
-                : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
-            }`}
-          >
-            Disponível agora
-          </button>
-
-          <button
-            type="button"
+            label="Disponível agora"
+          />
+          <FilterPill
+            active={onlyMarathon}
             onClick={() => setOnlyMarathon((v) => !v)}
-            aria-pressed={onlyMarathon}
-            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              onlyMarathon
-                ? "bg-emerald-500 text-zinc-950"
-                : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
-            }`}
-          >
-            Minha Maratona ({markedIds.length})
-          </button>
-
+            label={`Minha Maratona (${markedIds.length})`}
+          />
           {availableDates.length > 1 && (
-            <button
-              type="button"
+            <FilterPill
+              active={onlyWeekend}
               onClick={() => setOnlyWeekend((v) => !v)}
-              aria-pressed={onlyWeekend}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                onlyWeekend
-                  ? "bg-emerald-500 text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
-              }`}
-            >
-              Fim de semana
-            </button>
+              label="Fim de semana"
+            />
           )}
-
           {!hidePlatformFilter && (
             <>
-              <button
-                type="button"
+              <FilterPill
+                active={selectedPlatform === "youtube"}
                 onClick={() =>
                   setSelectedPlatform((p) => (p === "youtube" ? "" : "youtube"))
                 }
-                aria-pressed={selectedPlatform === "youtube"}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  selectedPlatform === "youtube"
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
-                }`}
-              >
-                YouTube — gratuito
-              </button>
-
-              <button
-                type="button"
+                label="YouTube — gratuito"
+              />
+              <FilterPill
+                active={selectedPlatform === "disney_plus"}
                 onClick={() =>
                   setSelectedPlatform((p) =>
                     p === "disney_plus" ? "" : "disney_plus"
                   )
                 }
-                aria-pressed={selectedPlatform === "disney_plus"}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  selectedPlatform === "disney_plus"
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
-                }`}
-              >
-                Disney+ — requer assinatura
-              </button>
+                label="Disney+ — requer assinatura"
+              />
             </>
           )}
 
@@ -485,7 +472,7 @@ export function TodayScheduleBoard({
                     className="inline-flex items-center rounded-lg bg-zinc-800 px-3 py-1 font-mono text-sm font-bold text-emerald-400"
                   >
                     {availableDates.length > 1
-                      ? `${getBrasiliaDateKey(new Date(slot.kickoffAt)).slice(5).split("-").reverse().join("/")} · ${slot.timeLabel}`
+                      ? `${formatBrasiliaShortDate(slot.kickoffAt)} · ${slot.timeLabel}`
                       : slot.timeLabel}
                   </time>
                   <div className="h-px flex-1 bg-zinc-800" />

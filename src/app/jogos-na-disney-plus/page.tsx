@@ -46,7 +46,7 @@ export default async function DisneyPlusPage() {
           Jogos na Disney+ — requer assinatura
         </h1>
         <p className="mt-1.5 text-sm text-zinc-400">
-          Partidas com transmissão oficial confirmada na Disney+ para usuários
+          Partidas com transmissão oficial confirmada na Disney+ para torcedores
           no Brasil.
         </p>
       </div>

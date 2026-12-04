@@ -50,6 +50,18 @@ export function formatBrasiliaTime(isoDate: string): string {
 }
 
 /**
+ * Returns DD/MM in Brasília timezone.
+ */
+export function formatBrasiliaShortDate(isoDate: string): string {
+  const formatter = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRASILIA_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+  });
+  return formatter.format(new Date(isoDate));
+}
+
+/**
  * Converts a Brasília local date (YYYY-MM-DD) and HH:mm into a UTC ISO string.
  * Brazil does not observe DST since 2019 (fixed UTC-03:00).
  */

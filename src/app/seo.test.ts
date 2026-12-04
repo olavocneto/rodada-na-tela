@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildPublicMetadata } from "@/lib/seo/metadata";
 import robots from "./robots";
 import sitemap from "./sitemap";
 
@@ -30,5 +31,22 @@ describe("SEO sitemap & robots (#3)", () => {
     expect(urls.some((u) => u.includes("/jogos/"))).toBe(true);
     expect(urls.some((u) => u.includes("/minha-maratona"))).toBe(false);
     expect(urls.some((u) => u.includes("/admin"))).toBe(false);
+  });
+
+  it("builds dynamic SEO metadata with canonical URL and pt_BR Open Graph", () => {
+    const meta = buildPublicMetadata({
+      title: "Jogos no YouTube — Rodada na Tela",
+      description: "Partidas gratuitas no YouTube aberto.",
+      canonicalPath: "/jogos-no-youtube",
+    });
+
+    expect(meta.title).toBe("Jogos no YouTube — Rodada na Tela");
+    expect(meta.alternates?.canonical).toBe("/jogos-no-youtube");
+    expect(meta.openGraph).toMatchObject({
+      title: "Jogos no YouTube — Rodada na Tela",
+      url: "/jogos-no-youtube",
+      locale: "pt_BR",
+      siteName: "Rodada na Tela",
+    });
   });
 });
