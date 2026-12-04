@@ -32,12 +32,14 @@ export function shouldRecordReturnEvent(
 export function computeNorthStarRetention(
   events: Array<{ fanDeviceId: string | null; eventName: string }>
 ) {
+  const allDevices = new Set<string>();
   const markedDevices = new Set<string>();
   const pushGrantedDevices = new Set<string>();
   const returnedDevices = new Set<string>();
 
   for (const ev of events) {
     if (!ev.fanDeviceId) continue;
+    allDevices.add(ev.fanDeviceId);
     if (ev.eventName === "match_marked") markedDevices.add(ev.fanDeviceId);
     if (ev.eventName === "notification_permission_granted") {
       pushGrantedDevices.add(ev.fanDeviceId);
@@ -59,15 +61,15 @@ export function computeNorthStarRetention(
     }
   }
 
+  const totalDevices = allDevices.size;
   const totalDevicesWithMarking = markedDevices.size;
   const northStarRatePct =
-    totalDevicesWithMarking === 0
+    totalDevices === 0
       ? 0
-      : Number(
-          ((devicesNorthStarRetained / totalDevicesWithMarking) * 100).toFixed(2)
-        );
+      : Number(((devicesNorthStarRetained / totalDevices) * 100).toFixed(2));
 
   return {
+    totalDevices,
     totalDevicesWithMarking,
     devicesMarkedAndPushGranted,
     devicesNorthStarRetained,

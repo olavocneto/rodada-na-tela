@@ -21,6 +21,7 @@ import {
 import type { Partida, Plataforma } from "@/lib/domain/types";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { MarkMatchButton } from "./MarkMatchButton";
+import { OfficialWatchLink } from "./OfficialWatchLink";
 import { PushConsentBanner } from "./PushConsentBanner";
 
 interface TodayScheduleBoardProps {
@@ -250,23 +251,14 @@ export function TodayScheduleBoard({
               />
               {highlightBroadcast?.status === "confirmed" &&
                 highlightBroadcast.officialUrl && (
-                  <a
+                  <OfficialWatchLink
                     href={highlightBroadcast.officialUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() =>
-                      trackClientEvent("watch_clicked", {
-                        fixtureId: highlightMatch.id,
-                        properties: {
-                          platform: highlightBroadcast.platform,
-                          placement: "hero",
-                        },
-                      })
-                    }
+                    fixtureId={highlightMatch.id}
+                    platform={highlightBroadcast.platform}
+                    placement="hero"
+                    label="Onde assistir ↗"
                     className="inline-flex items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800"
-                  >
-                    Onde assistir ↗
-                  </a>
+                  />
                 )}
             </div>
           </div>
@@ -301,7 +293,15 @@ export function TodayScheduleBoard({
           <input
             type="search"
             value={teamQuery}
-            onChange={(e) => setTeamQuery(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTeamQuery(val);
+              if (val.trim().length === 2) {
+                trackClientEvent("filter_used", {
+                  properties: { filter: "club_search" },
+                });
+              }
+            }}
             placeholder="Buscar clube (ex.: Flamengo)..."
             aria-label="Filtrar por clube"
             className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
@@ -310,7 +310,15 @@ export function TodayScheduleBoard({
           {!hideCompetitionFilter && (
             <select
               value={selectedCompetition}
-              onChange={(e) => setSelectedCompetition(e.target.value)}
+              onChange={(e) => {
+                setSelectedCompetition(e.target.value);
+                trackClientEvent("filter_used", {
+                  properties: {
+                    filter: "competition",
+                    value: e.target.value || "all",
+                  },
+                });
+              }}
               aria-label="Filtrar por competição"
               className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
             >
@@ -326,7 +334,15 @@ export function TodayScheduleBoard({
           {availableDates.length > 1 && (
             <select
               value={selectedDateKey}
-              onChange={(e) => setSelectedDateKey(e.target.value)}
+              onChange={(e) => {
+                setSelectedDateKey(e.target.value);
+                trackClientEvent("filter_used", {
+                  properties: {
+                    filter: "date",
+                    value: e.target.value || "all",
+                  },
+                });
+              }}
               aria-label="Filtrar por data"
               className="rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
             >
@@ -518,23 +534,14 @@ export function TodayScheduleBoard({
 
                           {primaryBroadcast?.status === "confirmed" &&
                           primaryBroadcast.officialUrl ? (
-                            <a
+                            <OfficialWatchLink
                               href={primaryBroadcast.officialUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() =>
-                                trackClientEvent("watch_clicked", {
-                                  fixtureId: match.id,
-                                  properties: {
-                                    platform: primaryBroadcast.platform,
-                                    placement: "card",
-                                  },
-                                })
-                              }
+                              fixtureId={match.id}
+                              platform={primaryBroadcast.platform}
+                              placement="card"
+                              label="Assistir oficial ↗"
                               className="text-xs font-semibold text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-emerald-300"
-                            >
-                              Assistir oficial ↗
-                            </a>
+                            />
                           ) : (
                             <Link
                               href={`/jogos/${match.slug}`}

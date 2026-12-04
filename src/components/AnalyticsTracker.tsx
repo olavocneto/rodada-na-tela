@@ -15,13 +15,14 @@ export function AnalyticsTracker({
   fixtureId?: string;
 }) {
   useEffect(() => {
+    let cancelled = false;
     const todayBrt = getBrasiliaDateKey(new Date());
+    let returnedFromDate: string | null = null;
+
     try {
       const previous = window.localStorage.getItem(LAST_VISIT_KEY);
       if (shouldRecordReturnEvent(previous, todayBrt)) {
-        trackClientEvent("user_returned_another_day", {
-          properties: { previousDate: previous, currentDate: todayBrt },
-        });
+        returnedFromDate = previous;
       }
       window.localStorage.setItem(LAST_VISIT_KEY, todayBrt);
     } catch {
@@ -29,20 +30,43 @@ export function AnalyticsTracker({
     }
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("from") === "push") {
-      trackClientEvent("notification_opened", {
-        fixtureId,
-        properties: { path: window.location.pathname },
-      });
+    const fromPush = params.get("from") === "push";
+    const pathname = window.location.pathname;
+
+    async function sendPageEvents() {
+      // Send primary view event first so anonymous rnt_device_token cookie is issued once
+      if (pageType === "match" && fixtureId) {
+        await trackClientEvent("match_viewed", { fixtureId });
+      } else {
+        await trackClientEvent("schedule_viewed", {
+          properties: { path: pathname },
+        });
+      }
+
+      if (cancelled) return;
+
+      if (fromPush) {
+        await trackClientEvent("notification_opened", {
+          fixtureId,
+          properties: { path: pathname },
+        });
+      }
+
+      if (returnedFromDate) {
+        await trackClientEvent("user_returned_another_day", {
+          properties: {
+            previousDate: returnedFromDate,
+            currentDate: todayBrt,
+          },
+        });
+      }
     }
 
-    if (pageType === "match" && fixtureId) {
-      trackClientEvent("match_viewed", { fixtureId });
-    } else {
-      trackClientEvent("schedule_viewed", {
-        properties: { path: window.location.pathname },
-      });
-    }
+    void sendPageEvents();
+
+    return () => {
+      cancelled = true;
+    };
   }, [pageType, fixtureId]);
 
   return null;

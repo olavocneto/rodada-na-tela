@@ -151,6 +151,7 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
         for (const sub of deviceSubs) {
           targets.push({
             pushSubscriptionId: sub.id,
+            fanDeviceId: sub.fan_device_id,
             endpoint: sub.endpoint,
             p256dh: sub.p256dh,
             auth: sub.auth,
@@ -232,6 +233,7 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
               eventType: ev.event_type as ChangeDeliveryTarget["eventType"],
               eventFingerprint: ev.event_fingerprint as string,
               pushSubscriptionId: sub.id,
+              fanDeviceId: sub.fan_device_id,
               endpoint: sub.endpoint,
               p256dh: sub.p256dh,
               auth: sub.auth,
@@ -285,6 +287,7 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
       if (input.status === "sent") {
         await recordServerAnalyticsEvent({
           eventName: "notification_sent",
+          fanDeviceId: input.fanDeviceId ?? null,
           fixtureId: input.fixtureId,
           properties: { pushEventType: input.eventType },
         });

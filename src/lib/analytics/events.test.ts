@@ -33,9 +33,10 @@ describe("First-party analytics events & North Star metric (#8)", () => {
       { fanDeviceId: "d4", eventName: "schedule_viewed" },
     ]);
 
+    expect(metrics.totalDevices).toBe(4);
     expect(metrics.totalDevicesWithMarking).toBe(3);
     expect(metrics.devicesMarkedAndPushGranted).toBe(2);
     expect(metrics.devicesNorthStarRetained).toBe(1);
-    expect(metrics.northStarRatePct).toBeCloseTo(33.33, 2);
+    expect(metrics.northStarRatePct).toBe(25);
   });
 });

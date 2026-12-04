@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { BroadcastBadge } from "@/components/BroadcastBadge";
+import { OfficialWatchLink } from "@/components/OfficialWatchLink";
 import { SingleMatchMarkControl } from "@/components/SingleMatchMarkControl";
 import { SiteShell } from "@/components/SiteShell";
 import { getMatchBySlug } from "@/lib/data/repository";
@@ -107,14 +108,14 @@ async function MatchDetailContent({
             <BroadcastBadge broadcast={primaryBroadcast} />
             {primaryBroadcast?.status === "confirmed" &&
               primaryBroadcast.officialUrl && (
-                <a
+                <OfficialWatchLink
                   href={primaryBroadcast.officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  fixtureId={match.id}
+                  platform={primaryBroadcast.platform}
+                  placement="detail"
+                  label="Assistir no canal oficial ↗"
                   className="inline-flex items-center rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:border-emerald-500/50"
-                >
-                  Assistir no canal oficial ↗
-                </a>
+                />
               )}
           </div>
         </div>

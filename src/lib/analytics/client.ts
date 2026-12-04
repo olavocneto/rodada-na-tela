@@ -8,9 +8,9 @@ export function trackClientEvent(
     fixtureId?: string;
     properties?: Record<string, unknown>;
   }
-) {
-  if (typeof window === "undefined") return;
-  fetch("/api/analytics", {
+): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return fetch("/api/analytics", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -19,5 +19,7 @@ export function trackClientEvent(
       properties: payload?.properties ?? {},
     }),
     keepalive: true,
-  }).catch(() => {});
+  })
+    .then(() => undefined)
+    .catch(() => undefined);
 }

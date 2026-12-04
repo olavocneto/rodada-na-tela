@@ -9,6 +9,7 @@ export type NotificationEventType =
 
 export interface PushSubscriptionTarget {
   pushSubscriptionId: string;
+  fanDeviceId?: string;
   endpoint: string;
   p256dh: string;
   auth: string;
@@ -42,6 +43,7 @@ export interface ReminderStoreAdapter {
   ) => Promise<boolean>;
   recordDelivery: (input: {
     pushSubscriptionId: string;
+    fanDeviceId?: string;
     fixtureId: string;
     eventType: NotificationEventType;
     eventFingerprint: string;
@@ -170,6 +172,7 @@ export async function dispatchRemindersJob(params: {
       );
       await params.store.recordDelivery({
         pushSubscriptionId: target.pushSubscriptionId,
+        fanDeviceId: target.fanDeviceId,
         fixtureId: target.fixtureId,
         eventType,
         eventFingerprint,

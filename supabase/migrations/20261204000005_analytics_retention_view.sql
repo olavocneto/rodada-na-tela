@@ -12,13 +12,14 @@ WITH device_flags AS (
   GROUP BY fan_device_id
 )
 SELECT
+  count(*) AS total_devices,
   count(*) FILTER (WHERE has_marked) AS total_devices_with_marking,
   count(*) FILTER (WHERE has_marked AND has_push_granted) AS devices_marked_and_push_granted,
   count(*) FILTER (WHERE has_marked AND has_push_granted AND has_returned_another_day) AS devices_north_star_retained,
   COALESCE(
     round(
       100.0 * count(*) FILTER (WHERE has_marked AND has_push_granted AND has_returned_another_day)
-      / NULLIF(count(*) FILTER (WHERE has_marked), 0),
+      / NULLIF(count(*), 0),
       2
     ),
     0
