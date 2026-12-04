@@ -52,22 +52,25 @@ describe("Reminder dispatch & idempotency (#7)", () => {
           broadcastLabel: "YouTube — gratuito",
         },
       ],
-      findUnprocessedChangeDeliveries: async () => [
-        {
-          changeEventId: "ev-1",
-          pushSubscriptionId: "sub-1",
-          endpoint: "https://push.example/1",
-          p256dh: "k1",
-          auth: "a1",
-          fixtureId: "fix-2",
-          fixtureSlug: "corinthians-x-sao-paulo",
-          matchTitle: "Corinthians x São Paulo",
-          effectiveKickoffAt: "2026-12-04T22:30:00.000Z",
-          broadcastLabel: "Disney+ — requer assinatura",
-          eventType: "postponed",
-          eventFingerprint: "postponed:2026-12-04T22:30:00.000Z",
-        },
-      ],
+      findUnprocessedChangeDeliveries: async () => ({
+        eventIds: ["ev-1", "ev-no-subs"],
+        targets: [
+          {
+            changeEventId: "ev-1",
+            pushSubscriptionId: "sub-1",
+            endpoint: "https://push.example/1",
+            p256dh: "k1",
+            auth: "a1",
+            fixtureId: "fix-2",
+            fixtureSlug: "corinthians-x-sao-paulo",
+            matchTitle: "Corinthians x São Paulo",
+            effectiveKickoffAt: "2026-12-04T22:30:00.000Z",
+            broadcastLabel: "Disney+ — requer assinatura",
+            eventType: "postponed",
+            eventFingerprint: "postponed:2026-12-04T22:30:00.000Z",
+          },
+        ],
+      }),
       hasDelivery: async (subId, fixId, evType, fp) =>
         deliveries.has(`${subId}:${fixId}:${evType}:${fp}`),
       recordDelivery: async (input) => {
@@ -98,7 +101,7 @@ describe("Reminder dispatch & idempotency (#7)", () => {
     expect(firstRun.sent).toBe(2);
     expect(firstRun.expired).toBe(1);
     expect(deactivatedSubs).toEqual(["sub-gone"]);
-    expect(processedEvents).toEqual(["ev-1"]);
+    expect(processedEvents).toEqual(["ev-1", "ev-no-subs"]);
     expect(recordedStatuses.map((r) => r.status)).toEqual([
       "sent",
       "expired",

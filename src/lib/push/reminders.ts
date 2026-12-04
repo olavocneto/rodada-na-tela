@@ -30,7 +30,10 @@ export interface ReminderStoreAdapter {
     startIso: string,
     endIso: string
   ) => Promise<PushSubscriptionTarget[]>;
-  findUnprocessedChangeDeliveries: () => Promise<ChangeDeliveryTarget[]>;
+  findUnprocessedChangeDeliveries: () => Promise<{
+    eventIds: string[];
+    targets: ChangeDeliveryTarget[];
+  }>;
   hasDelivery: (
     pushSubscriptionId: string,
     fixtureId: string,
@@ -216,14 +219,13 @@ export async function dispatchRemindersJob(params: {
     );
   }
 
-  const changeTargets = await params.store.findUnprocessedChangeDeliveries();
-  const processedEventIds = new Set<string>();
+  const { eventIds, targets: changeTargets } =
+    await params.store.findUnprocessedChangeDeliveries();
   for (const target of changeTargets) {
     await deliverOne(target, target.eventType, target.eventFingerprint);
-    processedEventIds.add(target.changeEventId);
   }
 
-  for (const eventId of processedEventIds) {
+  for (const eventId of eventIds) {
     await params.store.markChangeEventProcessed(eventId);
   }
 

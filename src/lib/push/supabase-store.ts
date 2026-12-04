@@ -36,6 +36,73 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
     return confirmed.channel_name ? `${base} (${confirmed.channel_name})` : base;
   }
 
+  async function fetchSubscriptionsByFixtureIds(fixtureIds: string[]) {
+    if (fixtureIds.length === 0) {
+      return {
+        reminders: [] as Array<{ fixture_id: string; fan_device_id: string }>,
+        subsByDevice: new Map<
+          string,
+          Array<{
+            id: string;
+            fan_device_id: string;
+            endpoint: string;
+            p256dh: string;
+            auth: string;
+          }>
+        >(),
+      };
+    }
+
+    const { data: reminders } = await supabase
+      .from("fixture_reminders")
+      .select("fixture_id, fan_device_id")
+      .in("fixture_id", fixtureIds)
+      .eq("is_active", true);
+
+    if (!reminders || reminders.length === 0) {
+      return { reminders: [], subsByDevice: new Map() };
+    }
+
+    const deviceIds = Array.from(
+      new Set(reminders.map((r) => r.fan_device_id as string))
+    );
+    const { data: subs } = await supabase
+      .from("push_subscriptions")
+      .select("id, fan_device_id, endpoint, p256dh, auth")
+      .in("fan_device_id", deviceIds)
+      .eq("is_active", true);
+
+    const subsByDevice = new Map<
+      string,
+      Array<{
+        id: string;
+        fan_device_id: string;
+        endpoint: string;
+        p256dh: string;
+        auth: string;
+      }>
+    >();
+    for (const s of subs ?? []) {
+      const list = subsByDevice.get(s.fan_device_id as string) ?? [];
+      list.push(s as {
+        id: string;
+        fan_device_id: string;
+        endpoint: string;
+        p256dh: string;
+        auth: string;
+      });
+      subsByDevice.set(s.fan_device_id as string, list);
+    }
+
+    return {
+      reminders: reminders as Array<{
+        fixture_id: string;
+        fan_device_id: string;
+      }>,
+      subsByDevice,
+    };
+  }
+
   return {
     async findUpcomingMarkedSubscriptions(startIso, endIso) {
       const { data: fixtures, error } = await supabase
@@ -57,38 +124,17 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
       if (error || !fixtures || fixtures.length === 0) return [];
 
       const fixtureIds = fixtures.map((f) => f.id as string);
-      const { data: reminders } = await supabase
-        .from("fixture_reminders")
-        .select("fixture_id, fan_device_id")
-        .in("fixture_id", fixtureIds)
-        .eq("is_active", true);
+      const { reminders, subsByDevice } =
+        await fetchSubscriptionsByFixtureIds(fixtureIds);
 
-      if (!reminders || reminders.length === 0) return [];
-
-      const deviceIds = Array.from(
-        new Set(reminders.map((r) => r.fan_device_id as string))
-      );
-      const { data: subs } = await supabase
-        .from("push_subscriptions")
-        .select("id, fan_device_id, endpoint, p256dh, auth")
-        .in("fan_device_id", deviceIds)
-        .eq("is_active", true);
-
-      if (!subs || subs.length === 0) return [];
-
-      const subsByDevice = new Map<string, typeof subs>();
-      for (const s of subs) {
-        const list = subsByDevice.get(s.fan_device_id as string) ?? [];
-        list.push(s);
-        subsByDevice.set(s.fan_device_id as string, list);
-      }
+      if (reminders.length === 0 || subsByDevice.size === 0) return [];
 
       const fixtureMap = new Map(fixtures.map((f) => [f.id as string, f]));
       const targets: PushSubscriptionTarget[] = [];
 
       for (const rem of reminders) {
-        const fix = fixtureMap.get(rem.fixture_id as string);
-        const deviceSubs = subsByDevice.get(rem.fan_device_id as string) ?? [];
+        const fix = fixtureMap.get(rem.fixture_id);
+        const deviceSubs = subsByDevice.get(rem.fan_device_id) ?? [];
         if (!fix) continue;
 
         const homeName =
@@ -103,10 +149,10 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
 
         for (const sub of deviceSubs) {
           targets.push({
-            pushSubscriptionId: sub.id as string,
-            endpoint: sub.endpoint as string,
-            p256dh: sub.p256dh as string,
-            auth: sub.auth as string,
+            pushSubscriptionId: sub.id,
+            endpoint: sub.endpoint,
+            p256dh: sub.p256dh,
+            auth: sub.auth,
             fixtureId: fix.id as string,
             fixtureSlug: fix.slug as string,
             matchTitle: `${homeName} x ${awayName}`,
@@ -139,37 +185,22 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
         `
         )
         .is("processed_at", null)
+        .order("created_at", { ascending: true })
         .limit(50);
 
-      if (error || !events || events.length === 0) return [];
+      if (error || !events || events.length === 0) {
+        return { eventIds: [], targets: [] };
+      }
 
+      const eventIds = events.map((e) => e.id as string);
       const fixtureIds = Array.from(
         new Set(events.map((e) => e.fixture_id as string))
       );
-      const { data: reminders } = await supabase
-        .from("fixture_reminders")
-        .select("fixture_id, fan_device_id")
-        .in("fixture_id", fixtureIds)
-        .eq("is_active", true);
+      const { reminders, subsByDevice } =
+        await fetchSubscriptionsByFixtureIds(fixtureIds);
 
-      if (!reminders || reminders.length === 0) return [];
-
-      const deviceIds = Array.from(
-        new Set(reminders.map((r) => r.fan_device_id as string))
-      );
-      const { data: subs } = await supabase
-        .from("push_subscriptions")
-        .select("id, fan_device_id, endpoint, p256dh, auth")
-        .in("fan_device_id", deviceIds)
-        .eq("is_active", true);
-
-      if (!subs || subs.length === 0) return [];
-
-      const subsByDevice = new Map<string, typeof subs>();
-      for (const s of subs) {
-        const list = subsByDevice.get(s.fan_device_id as string) ?? [];
-        list.push(s);
-        subsByDevice.set(s.fan_device_id as string, list);
+      if (reminders.length === 0 || subsByDevice.size === 0) {
+        return { eventIds, targets: [] };
       }
 
       const targets: ChangeDeliveryTarget[] = [];
@@ -193,17 +224,16 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
           (r) => r.fixture_id === ev.fixture_id
         );
         for (const rem of matchingReminders) {
-          const deviceSubs =
-            subsByDevice.get(rem.fan_device_id as string) ?? [];
+          const deviceSubs = subsByDevice.get(rem.fan_device_id) ?? [];
           for (const sub of deviceSubs) {
             targets.push({
               changeEventId: ev.id as string,
               eventType: ev.event_type as ChangeDeliveryTarget["eventType"],
               eventFingerprint: ev.event_fingerprint as string,
-              pushSubscriptionId: sub.id as string,
-              endpoint: sub.endpoint as string,
-              p256dh: sub.p256dh as string,
-              auth: sub.auth as string,
+              pushSubscriptionId: sub.id,
+              endpoint: sub.endpoint,
+              p256dh: sub.p256dh,
+              auth: sub.auth,
               fixtureId: fix.id,
               fixtureSlug: fix.slug,
               matchTitle,
@@ -214,7 +244,7 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
         }
       }
 
-      return targets;
+      return { eventIds, targets };
     },
 
     async hasDelivery(

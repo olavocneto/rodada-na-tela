@@ -36,6 +36,9 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
 
   useEffect(() => {
     let cancelled = false;
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
     fetch("/api/push/subscribe", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then(
@@ -85,7 +88,7 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
   if (subscribed && permission === "granted") {
     return (
       <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
-        ✓ Lembretes ativados! Você receberá avisos 15 minutos antes das suas
+        ✓ Lembretes ativados! Você receberá lembretes 15 minutos antes das suas
         partidas marcadas e se houver alteração de horário ou transmissão.
       </div>
     );
