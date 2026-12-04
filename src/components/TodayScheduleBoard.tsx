@@ -80,6 +80,7 @@ export function TodayScheduleBoard({
   const [onlyAvailableNow, setOnlyAvailableNow] = useState<boolean>(false);
   const [onlyWeekend, setOnlyWeekend] = useState<boolean>(false);
   const [onlyMarathon, setOnlyMarathon] = useState<boolean>(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const referenceDate = useMemo(
     () => new Date(generatedAtIso),
     [generatedAtIso]
@@ -140,15 +141,17 @@ export function TodayScheduleBoard({
     return buildMarathonSequence(marked, matches);
   }, [matches, markedSet]);
 
-  const hasActiveFilters = Boolean(
-    selectedDateKey ||
-      selectedCompetition ||
-      teamQuery.trim() ||
-      selectedPlatform ||
-      onlyAvailableNow ||
-      onlyWeekend ||
-      onlyMarathon
-  );
+  const activeFilterCount = [
+    selectedDateKey,
+    selectedCompetition,
+    teamQuery.trim(),
+    selectedPlatform,
+    onlyAvailableNow,
+    onlyWeekend,
+    onlyMarathon,
+  ].filter(Boolean).length;
+
+  const hasActiveFilters = activeFilterCount > 0;
 
   function resetFilters() {
     setSelectedDateKey("");
@@ -168,7 +171,7 @@ export function TodayScheduleBoard({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="space-y-6">
           {/* Barra de filtros */}
-          <section aria-label="Filtros da agenda" className="space-y-3">
+          <section aria-label="Filtros da agenda" className="space-y-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-2xl font-bold tracking-tight text-[#111827]">
                 Grade de horários
@@ -178,7 +181,8 @@ export function TodayScheduleBoard({
               </p>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {/* Linha compacta no mobile: busca + botão Filtros */}
+            <div className="flex items-center gap-2 sm:hidden">
               <input
                 type="search"
                 value={teamQuery}
@@ -191,136 +195,182 @@ export function TodayScheduleBoard({
                     });
                   }
                 }}
-                placeholder="Buscar clube (ex.: Flamengo)"
+                placeholder="Buscar clube..."
                 aria-label="Filtrar por clube"
-                className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#0F3D2E] focus:outline-none"
+                className="min-w-0 flex-1 rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#0F3D2E] focus:outline-none"
               />
-
-              {!hideCompetitionFilter && (
-                <select
-                  value={selectedCompetition}
-                  onChange={(e) => {
-                    setSelectedCompetition(e.target.value);
-                    trackClientEvent("filter_used", {
-                      properties: {
-                        filter: "competition",
-                        value: e.target.value || "all",
-                      },
-                    });
-                  }}
-                  aria-label="Filtrar por competição"
-                  className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                aria-expanded={mobileFiltersOpen}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition ${
+                  mobileFiltersOpen || activeFilterCount > 0
+                    ? "border-[#0F3D2E] bg-[#0F3D2E] text-white"
+                    : "border-[#D0D5DD] bg-white text-[#111827]"
+                }`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="h-3.5 w-3.5 fill-current"
                 >
-                  <option value="">Todas as competições</option>
-                  {availableCompetitions.map((comp) => (
-                    <option key={comp.slug} value={comp.slug}>
-                      {comp.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {availableDates.length > 1 && (
-                <select
-                  value={selectedDateKey}
-                  onChange={(e) => {
-                    setSelectedDateKey(e.target.value);
-                    trackClientEvent("filter_used", {
-                      properties: {
-                        filter: "date",
-                        value: e.target.value || "all",
-                      },
-                    });
-                  }}
-                  aria-label="Filtrar por data"
-                  className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
-                >
-                  <option value="">Todas as datas</option>
-                  {availableDates.map((dk) => (
-                    <option key={dk} value={dk}>
-                      {formatBrasiliaDateLabel(
-                        new Date(`${dk}T12:00:00-03:00`)
-                      )}
-                    </option>
-                  ))}
-                </select>
-              )}
+                  <path d="M2 3.5h12v1.5H2V3.5zm2 3.75h8v1.5H4v-1.5zm2 3.75h4v1.5H6V11z" />
+                </svg>
+                <span>
+                  Filtros
+                  {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </span>
+              </button>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <FilterPill
-                active={onlyAvailableNow}
-                onClick={() => {
-                  setOnlyAvailableNow((v) => !v);
-                  trackClientEvent("filter_used", {
-                    properties: { filter: "available_now" },
-                  });
-                }}
-                label="Disponível agora"
-              />
-              <FilterPill
-                active={onlyMarathon}
-                onClick={() => {
-                  setOnlyMarathon((v) => !v);
-                  trackClientEvent("filter_used", {
-                    properties: { filter: "marathon" },
-                  });
-                }}
-                label={`Minha Maratona (${markedIds.length})`}
-              />
-              {availableDates.length > 1 && (
-                <FilterPill
-                  active={onlyWeekend}
-                  onClick={() => {
-                    setOnlyWeekend((v) => !v);
-                    trackClientEvent("filter_used", {
-                      properties: { filter: "weekend" },
-                    });
-                  }}
-                  label="Fim de semana"
-                />
-              )}
-              {!hidePlatformFilter && (
-                <>
-                  <FilterPill
-                    active={selectedPlatform === "youtube"}
-                    onClick={() => {
-                      setSelectedPlatform((p) =>
-                        p === "youtube" ? "" : "youtube"
-                      );
+            {/* Filtros completos: sempre visíveis em >= sm, expansíveis no mobile */}
+            <div
+              className={`${mobileFiltersOpen ? "block" : "hidden"} space-y-2.5 sm:block`}
+            >
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <input
+                  type="search"
+                  value={teamQuery}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setTeamQuery(val);
+                    if (val.trim().length === 2) {
                       trackClientEvent("filter_used", {
-                        properties: { filter: "platform", value: "youtube" },
+                        properties: { filter: "club_search" },
                       });
-                    }}
-                    label="YouTube (gratuito)"
-                  />
-                  <FilterPill
-                    active={selectedPlatform === "disney_plus"}
-                    onClick={() => {
-                      setSelectedPlatform((p) =>
-                        p === "disney_plus" ? "" : "disney_plus"
-                      );
+                    }
+                  }}
+                  placeholder="Buscar clube (ex.: Flamengo)"
+                  aria-label="Filtrar por clube"
+                  className="hidden rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#0F3D2E] focus:outline-none sm:block"
+                />
+
+                {!hideCompetitionFilter && (
+                  <select
+                    value={selectedCompetition}
+                    onChange={(e) => {
+                      setSelectedCompetition(e.target.value);
                       trackClientEvent("filter_used", {
                         properties: {
-                          filter: "platform",
-                          value: "disney_plus",
+                          filter: "competition",
+                          value: e.target.value || "all",
                         },
                       });
                     }}
-                    label="Disney+ (assinatura)"
-                  />
-                </>
-              )}
+                    aria-label="Filtrar por competição"
+                    className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+                  >
+                    <option value="">Todas as competições</option>
+                    {availableCompetitions.map((comp) => (
+                      <option key={comp.slug} value={comp.slug}>
+                        {comp.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[#4B5563] underline underline-offset-4 hover:text-[#111827]"
-                >
-                  Limpar filtros
-                </button>
-              )}
+                {availableDates.length > 1 && (
+                  <select
+                    value={selectedDateKey}
+                    onChange={(e) => {
+                      setSelectedDateKey(e.target.value);
+                      trackClientEvent("filter_used", {
+                        properties: {
+                          filter: "date",
+                          value: e.target.value || "all",
+                        },
+                      });
+                    }}
+                    aria-label="Filtrar por data"
+                    className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+                  >
+                    <option value="">Todas as datas</option>
+                    {availableDates.map((dk) => (
+                      <option key={dk} value={dk}>
+                        {formatBrasiliaDateLabel(
+                          new Date(`${dk}T12:00:00-03:00`)
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <FilterPill
+                  active={onlyAvailableNow}
+                  onClick={() => {
+                    setOnlyAvailableNow((v) => !v);
+                    trackClientEvent("filter_used", {
+                      properties: { filter: "available_now" },
+                    });
+                  }}
+                  label="Disponível agora"
+                />
+                <FilterPill
+                  active={onlyMarathon}
+                  onClick={() => {
+                    setOnlyMarathon((v) => !v);
+                    trackClientEvent("filter_used", {
+                      properties: { filter: "marathon" },
+                    });
+                  }}
+                  label={`Minha Maratona (${markedIds.length})`}
+                />
+                {availableDates.length > 1 && (
+                  <FilterPill
+                    active={onlyWeekend}
+                    onClick={() => {
+                      setOnlyWeekend((v) => !v);
+                      trackClientEvent("filter_used", {
+                        properties: { filter: "weekend" },
+                      });
+                    }}
+                    label="Fim de semana"
+                  />
+                )}
+                {!hidePlatformFilter && (
+                  <>
+                    <FilterPill
+                      active={selectedPlatform === "youtube"}
+                      onClick={() => {
+                        setSelectedPlatform((p) =>
+                          p === "youtube" ? "" : "youtube"
+                        );
+                        trackClientEvent("filter_used", {
+                          properties: { filter: "platform", value: "youtube" },
+                        });
+                      }}
+                      label="YouTube (gratuito)"
+                    />
+                    <FilterPill
+                      active={selectedPlatform === "disney_plus"}
+                      onClick={() => {
+                        setSelectedPlatform((p) =>
+                          p === "disney_plus" ? "" : "disney_plus"
+                        );
+                        trackClientEvent("filter_used", {
+                          properties: {
+                            filter: "platform",
+                            value: "disney_plus",
+                          },
+                        });
+                      }}
+                      label="Disney+ (assinatura)"
+                    />
+                  </>
+                )}
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[#4B5563] underline underline-offset-4 hover:text-[#111827]"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
             </div>
 
             {feedbackError && (
