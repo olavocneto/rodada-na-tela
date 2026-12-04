@@ -33,6 +33,49 @@ function formatCountdown(targetIso: string, nowMs: number): string {
   return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
 }
 
+function updateMarkedIdsList(
+  prev: string[],
+  fixtureId: string,
+  marked: boolean
+): string[] {
+  return marked
+    ? Array.from(new Set([...prev, fixtureId]))
+    : prev.filter((id) => id !== fixtureId);
+}
+
+function MarkMatchButton({
+  isMarked,
+  isSaving,
+  onClick,
+  markedLabel = "✓ Marcado",
+  unmarkedLabel = "+ Marcar partida",
+  size = "sm",
+}: {
+  isMarked: boolean;
+  isSaving: boolean;
+  onClick: () => void;
+  markedLabel?: string;
+  unmarkedLabel?: string;
+  size?: "sm" | "md";
+}) {
+  const paddingClass = size === "md" ? "px-5 py-3 text-sm" : "px-4 py-2 text-xs";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={isSaving}
+      aria-pressed={isMarked}
+      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-bold transition ${paddingClass} ${
+        isMarked
+          ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+          : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+      }`}
+    >
+      {isMarked ? markedLabel : unmarkedLabel}
+    </button>
+  );
+}
+
 function BroadcastBadge({ broadcast }: { broadcast: Transmissao | null }) {
   if (!broadcast || broadcast.status === "unconfirmed") {
     return (
@@ -146,11 +189,7 @@ export function TodayScheduleBoard({
     const nextMarked = !currentlyMarked;
     setFeedbackError(null);
 
-    setMarkedIds((prev) =>
-      nextMarked
-        ? Array.from(new Set([...prev, fixtureId]))
-        : prev.filter((id) => id !== fixtureId)
-    );
+    setMarkedIds((prev) => updateMarkedIdsList(prev, fixtureId, nextMarked));
     setPendingIds((prev) => ({ ...prev, [fixtureId]: true }));
 
     try {
@@ -168,9 +207,7 @@ export function TodayScheduleBoard({
       setMarkedIds(data.markedFixtureIds);
     } catch {
       setMarkedIds((prev) =>
-        currentlyMarked
-          ? Array.from(new Set([...prev, fixtureId]))
-          : prev.filter((id) => id !== fixtureId)
+        updateMarkedIdsList(prev, fixtureId, currentlyMarked)
       );
       setFeedbackError("Não foi possível salvar sua marcação. Tente novamente.");
     } finally {
@@ -237,19 +274,14 @@ export function TodayScheduleBoard({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
+              <MarkMatchButton
+                isMarked={highlightMarked}
+                isSaving={Boolean(pendingIds[highlightMatch.id])}
                 onClick={() => toggleMark(highlightMatch.id)}
-                disabled={Boolean(pendingIds[highlightMatch.id])}
-                aria-pressed={highlightMarked}
-                className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition ${
-                  highlightMarked
-                    ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                    : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-                }`}
-              >
-                {highlightMarked ? "✓ Jogo marcado" : "+ Marcar jogo"}
-              </button>
+                markedLabel="✓ Partida marcada"
+                unmarkedLabel="+ Marcar partida"
+                size="md"
+              />
               {highlightBroadcast?.status === "confirmed" &&
                 highlightBroadcast.officialUrl && (
                   <a
@@ -405,19 +437,11 @@ export function TodayScheduleBoard({
                         </div>
 
                         <div className="flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
-                          <button
-                            type="button"
+                          <MarkMatchButton
+                            isMarked={isMarked}
+                            isSaving={isSaving}
                             onClick={() => toggleMark(match.id)}
-                            disabled={isSaving}
-                            aria-pressed={isMarked}
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                              isMarked
-                                ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                                : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-                            }`}
-                          >
-                            {isMarked ? "✓ Marcado" : "+ Marcar jogo"}
-                          </button>
+                          />
 
                           {primaryBroadcast?.status === "confirmed" &&
                           primaryBroadcast.officialUrl ? (

@@ -198,6 +198,17 @@ export function resolveFixtureWithOverrides(params: {
 }
 
 /**
+ * Returns matches sorted chronologically by effectiveKickoffAt.
+ */
+export function sortMatchesByKickoff(matches: Partida[]): Partida[] {
+  return [...matches].sort(
+    (a, b) =>
+      new Date(a.effectiveKickoffAt).getTime() -
+      new Date(b.effectiveKickoffAt).getTime()
+  );
+}
+
+/**
  * Picks the hero "next match" to highlight: prefers the earliest scheduled match not yet started,
  * falling back to a currently live match, or the first match of the day.
  */
@@ -207,11 +218,7 @@ export function pickNextHighlightMatch(
 ): Partida | null {
   if (matches.length === 0) return null;
 
-  const sorted = [...matches].sort(
-    (a, b) =>
-      new Date(a.effectiveKickoffAt).getTime() -
-      new Date(b.effectiveKickoffAt).getTime()
-  );
+  const sorted = sortMatchesByKickoff(matches);
 
   const upcoming = sorted.find(
     (m) =>
@@ -231,11 +238,7 @@ export function pickNextHighlightMatch(
  * from the previous slot for the marathon timeline view.
  */
 export function buildTimelineSlots(matches: Partida[]): SlotTimeline[] {
-  const sorted = [...matches].sort(
-    (a, b) =>
-      new Date(a.effectiveKickoffAt).getTime() -
-      new Date(b.effectiveKickoffAt).getTime()
-  );
+  const sorted = sortMatchesByKickoff(matches);
 
   const slots: SlotTimeline[] = [];
   for (const match of sorted) {
