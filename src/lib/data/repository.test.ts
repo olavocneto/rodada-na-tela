@@ -1,0 +1,48 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  getMarkedFixtureIds,
+  getTodaySchedule,
+  setFixtureMarking,
+} from "./repository";
+
+describe("Repository local persistence & today schedule", () => {
+  it("loads today's seeded schedule in Brasília timezone", async () => {
+    const fixedNow = new Date("2026-12-04T15:00:00.000Z"); // 12:00 BRT
+    const schedule = await getTodaySchedule(fixedNow);
+
+    expect(schedule.dateKeyBrt).toBe("2026-12-04");
+    expect(schedule.matches.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("persists and removes anonymous fan markings locally across reads", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "rnt-test-"));
+    const storePath = path.join(tmpDir, "local-store.json");
+    const deviceToken = "anon-device-123";
+
+    expect(await getMarkedFixtureIds(deviceToken, { localStorePath: storePath })).toEqual(
+      []
+    );
+
+    const afterMark = await setFixtureMarking(
+      { deviceToken, fixtureId: "seed-2026-12-04-1", marked: true },
+      { localStorePath: storePath }
+    );
+    expect(afterMark).toEqual(["seed-2026-12-04-1"]);
+
+    const persisted = await getMarkedFixtureIds(deviceToken, {
+      localStorePath: storePath,
+    });
+    expect(persisted).toEqual(["seed-2026-12-04-1"]);
+
+    const afterUnmark = await setFixtureMarking(
+      { deviceToken, fixtureId: "seed-2026-12-04-1", marked: false },
+      { localStorePath: storePath }
+    );
+    expect(afterUnmark).toEqual([]);
+
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+});
