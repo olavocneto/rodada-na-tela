@@ -89,12 +89,11 @@ export function SiteShell({
       </main>
 
       <footer className="border-t border-[#E4E7EC] bg-[#F9FAFB] py-6 text-xs text-[#4B5563]">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-2 px-4 sm:flex-row sm:items-center sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <p>
             Rodada na Tela informa horários em Brasília e direciona apenas para
             transmissões oficiais no Brasil.
           </p>
-          <p className="text-[#6B7280]">YouTube aberto e Disney+</p>
         </div>
       </footer>
     </>

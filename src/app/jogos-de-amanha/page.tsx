@@ -54,7 +54,6 @@ export default async function TomorrowPage() {
         matches={schedule.matches}
         dateLabelPtBr={schedule.dateLabelPtBr}
         generatedAtIso={schedule.generatedAtIso}
-        showHero={false}
       />
     </SiteShell>
   );

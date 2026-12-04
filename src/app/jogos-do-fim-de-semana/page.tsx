@@ -66,7 +66,6 @@ export default async function WeekendPage() {
         matches={schedule.matches}
         dateLabelPtBr={schedule.dateLabelPtBr}
         generatedAtIso={schedule.generatedAtIso}
-        showHero={false}
       />
     </SiteShell>
   );

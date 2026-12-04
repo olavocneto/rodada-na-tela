@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMarkings } from "@/hooks/useMarkings";
 import { trackClientEvent } from "@/lib/analytics/client";
 import {
@@ -18,35 +18,20 @@ import {
   getBrasiliaDateKey,
   getMatchStatusLabel,
   getPrimaryBroadcast,
-  pickNextHighlightMatch,
 } from "@/lib/domain/schedule";
 import type { Partida, Plataforma } from "@/lib/domain/types";
 import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
 import { AnalyticsTracker } from "./AnalyticsTracker";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { MarkMatchButton } from "./MarkMatchButton";
-import { OfficialWatchLink } from "./OfficialWatchLink";
 import { PushConsentBanner } from "./PushConsentBanner";
 
 interface TodayScheduleBoardProps {
   matches: Partida[];
   dateLabelPtBr: string;
   generatedAtIso: string;
-  showHero?: boolean;
   hidePlatformFilter?: boolean;
   hideCompetitionFilter?: boolean;
-}
-
-function formatCountdown(targetIso: string, nowMs: number): string {
-  const diffSec = Math.floor((new Date(targetIso).getTime() - nowMs) / 1000);
-  if (diffSec <= 0) return "Começando agora";
-  const hours = Math.floor(diffSec / 3600);
-  const minutes = Math.floor((diffSec % 3600) / 60);
-  const seconds = diffSec % 60;
-  if (hours > 0) {
-    return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
-  }
-  return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
 }
 
 function FilterPill({
@@ -78,7 +63,6 @@ export function TodayScheduleBoard({
   matches,
   dateLabelPtBr,
   generatedAtIso,
-  showHero = true,
   hidePlatformFilter = false,
   hideCompetitionFilter = false,
 }: TodayScheduleBoardProps) {
@@ -96,16 +80,10 @@ export function TodayScheduleBoard({
   const [onlyAvailableNow, setOnlyAvailableNow] = useState<boolean>(false);
   const [onlyWeekend, setOnlyWeekend] = useState<boolean>(false);
   const [onlyMarathon, setOnlyMarathon] = useState<boolean>(false);
-  const [nowMs, setNowMs] = useState<number>(() =>
-    new Date(generatedAtIso).getTime()
+  const referenceDate = useMemo(
+    () => new Date(generatedAtIso),
+    [generatedAtIso]
   );
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   const availableDates = useMemo(() => {
     const keys = new Set<string>();
@@ -125,11 +103,6 @@ export function TodayScheduleBoard({
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [matches]);
 
-  const highlightMatch = useMemo(
-    () => (showHero ? pickNextHighlightMatch(matches, new Date(nowMs)) : null),
-    [matches, nowMs, showHero]
-  );
-
   const filteredMatches = useMemo(() => {
     const base = filterMatches(
       matches,
@@ -141,7 +114,7 @@ export function TodayScheduleBoard({
         availableNow: onlyAvailableNow,
         weekendOnly: onlyWeekend,
       },
-      new Date(nowMs)
+      referenceDate
     );
     return onlyMarathon ? base.filter((m) => markedSet.has(m.id)) : base;
   }, [
@@ -154,7 +127,7 @@ export function TodayScheduleBoard({
     onlyWeekend,
     onlyMarathon,
     markedSet,
-    nowMs,
+    referenceDate,
   ]);
 
   const timelineSlots = useMemo(
@@ -187,104 +160,9 @@ export function TodayScheduleBoard({
     setOnlyMarathon(false);
   }
 
-  const highlightBroadcast = highlightMatch
-    ? getPrimaryBroadcast(highlightMatch.broadcasts)
-    : null;
-  const highlightMarked = highlightMatch
-    ? markedSet.has(highlightMatch.id)
-    : false;
-
   return (
     <div className="space-y-8 pb-16 lg:pb-0">
       <AnalyticsTracker pageType="schedule" />
-
-      {/* Placar de Destaque — único momento visual forte da página */}
-      {highlightMatch && (
-        <section
-          aria-labelledby="proximo-jogo-heading"
-          className="rounded-lg bg-[#0F3D2E] p-5 text-white sm:p-7"
-        >
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
-                <span className="rounded bg-white/15 px-2 py-0.5 font-semibold text-white">
-                  Próxima partida
-                </span>
-                <Link
-                  href={`/competicoes/${highlightMatch.competition.slug}`}
-                  className="font-medium hover:text-white hover:underline"
-                >
-                  {highlightMatch.competition.name}
-                </Link>
-                {highlightMatch.roundName && (
-                  <span className="text-white/70">
-                    {highlightMatch.roundName}
-                  </span>
-                )}
-              </div>
-
-              <h2
-                id="proximo-jogo-heading"
-                className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
-              >
-                <Link
-                  href={`/jogos/${highlightMatch.slug}`}
-                  className="hover:underline"
-                >
-                  {highlightMatch.homeTeam.name} x{" "}
-                  {highlightMatch.awayTeam.name}
-                </Link>
-              </h2>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <BroadcastBadge broadcast={highlightBroadcast} onDark />
-                {highlightMatch.venueName && (
-                  <span className="text-xs text-white/75">
-                    {highlightMatch.venueName}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col items-start gap-4 md:items-end">
-              <div className="md:text-right">
-                <p className="font-display text-3xl font-extrabold leading-none text-white tabular-nums sm:text-4xl">
-                  {formatBrasiliaTime(highlightMatch.effectiveKickoffAt)}
-                </p>
-                <p
-                  suppressHydrationWarning
-                  className="mt-1 text-xs font-medium text-white/80 tabular-nums"
-                >
-                  Horário de Brasília ({formatCountdown(highlightMatch.effectiveKickoffAt, nowMs)})
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <MarkMatchButton
-                  isMarked={highlightMarked}
-                  isSaving={Boolean(pendingIds[highlightMatch.id])}
-                  onClick={() => toggleMarking(highlightMatch.id)}
-                  markedLabel="Marcada"
-                  unmarkedLabel="Marcar partida"
-                  size="md"
-                  variant="inverse"
-                />
-                {highlightBroadcast?.status === "confirmed" &&
-                  highlightBroadcast.officialUrl && (
-                    <OfficialWatchLink
-                      href={highlightBroadcast.officialUrl}
-                      fixtureId={highlightMatch.id}
-                      platform={highlightBroadcast.platform}
-                      placement="hero"
-                      label="Assistir"
-                      className="rounded-md border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
-                    />
-                  )}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Grade principal (68%) + Painel lateral vivo da Maratona (32%) */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
@@ -547,31 +425,12 @@ export function TodayScheduleBoard({
                               </div>
                             </div>
 
-                            <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-col sm:items-end">
+                            <div className="flex shrink-0 items-center sm:items-end">
                               <MarkMatchButton
                                 isMarked={isMarked}
                                 isSaving={isSaving}
                                 onClick={() => toggleMarking(match.id)}
                               />
-
-                              {primaryBroadcast?.status === "confirmed" &&
-                              primaryBroadcast.officialUrl ? (
-                                <OfficialWatchLink
-                                  href={primaryBroadcast.officialUrl}
-                                  fixtureId={match.id}
-                                  platform={primaryBroadcast.platform}
-                                  placement="card"
-                                  label="Assistir oficial"
-                                  className="text-xs font-medium text-[#374151] underline underline-offset-4 hover:text-[#0F3D2E]"
-                                />
-                              ) : (
-                                <Link
-                                  href={`/jogos/${match.slug}`}
-                                  className="text-xs font-medium text-[#4B5563] hover:text-[#0F3D2E] hover:underline"
-                                >
-                                  Detalhes
-                                </Link>
-                              )}
                             </div>
                           </article>
                         );

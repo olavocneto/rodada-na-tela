@@ -85,7 +85,6 @@ async function CompetitionContent({
         matches={data.matches}
         dateLabelPtBr="Próximos dias"
         generatedAtIso={data.generatedAtIso}
-        showHero={false}
         hideCompetitionFilter
       />
     </>

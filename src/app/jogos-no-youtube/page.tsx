@@ -55,7 +55,6 @@ export default async function YoutubePage() {
         matches={schedule.matches}
         dateLabelPtBr="Próximos dias"
         generatedAtIso={schedule.generatedAtIso}
-        showHero={false}
         hidePlatformFilter
       />
     </SiteShell>
