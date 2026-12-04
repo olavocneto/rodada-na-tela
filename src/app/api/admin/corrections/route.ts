@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordServerAnalyticsEvent } from "@/lib/analytics/server";
 import { getAuthenticatedAdmin } from "@/lib/admin/auth";
 import { invalidateScheduleCaches } from "@/lib/admin/cache";
 import {
@@ -233,6 +234,15 @@ export async function POST(request: Request) {
   invalidateScheduleCaches({
     competitionSlug: compSlug,
     matchSlug: fixture.slug as string,
+  });
+
+  await recordServerAnalyticsEvent({
+    eventName: "manual_correction_applied",
+    fixtureId: fixture.id as string,
+    properties: {
+      correctionsCount: records.length,
+      source: input.source,
+    },
   });
 
   return NextResponse.json({ ok: true, correctionsSaved: records.length });

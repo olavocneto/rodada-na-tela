@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { trackClientEvent } from "@/lib/analytics/client";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -104,6 +105,7 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
         setFeedback("Permissão de notificação não concedida.");
         return;
       }
+      trackClientEvent("notification_permission_granted");
 
       if (!vapidPublicKey) {
         setFeedback(

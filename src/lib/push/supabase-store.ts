@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { recordServerAnalyticsEvent } from "../analytics/server";
 import { getPlatformDisplay } from "../domain/schedule";
 import type { Plataforma } from "../domain/types";
 import type {
@@ -280,6 +281,14 @@ export function createSupabaseReminderStore(): ReminderStoreAdapter {
             "push_subscription_id,fixture_id,event_type,event_fingerprint",
         }
       );
+
+      if (input.status === "sent") {
+        await recordServerAnalyticsEvent({
+          eventName: "notification_sent",
+          fixtureId: input.fixtureId,
+          properties: { pushEventType: input.eventType },
+        });
+      }
     },
 
     async deactivateSubscription(pushSubscriptionId) {

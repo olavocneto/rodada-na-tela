@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { BroadcastBadge } from "@/components/BroadcastBadge";
 import { SingleMatchMarkControl } from "@/components/SingleMatchMarkControl";
 import { SiteShell } from "@/components/SiteShell";
@@ -56,6 +57,7 @@ async function MatchDetailContent({
 
   return (
     <>
+      <AnalyticsTracker pageType="match" fixtureId={match.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

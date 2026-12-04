@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { trackClientEvent } from "@/lib/analytics/client";
 
 function updateMarkedIdsList(
   prev: string[],
@@ -61,6 +62,9 @@ export function useMarkings() {
 
         const data = (await res.json()) as { markedFixtureIds: string[] };
         setMarkedIds(data.markedFixtureIds);
+        if (nextMarked) {
+          trackClientEvent("match_marked", { fixtureId });
+        }
       } catch {
         setMarkedIds((prev) =>
           updateMarkedIdsList(prev, fixtureId, previouslyMarked)

@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useMarkings } from "@/hooks/useMarkings";
+import { trackClientEvent } from "@/lib/analytics/client";
+import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
+import { AnalyticsTracker } from "./AnalyticsTracker";
 import {
   buildTimelineSlots,
   filterMatches,
@@ -183,6 +186,7 @@ export function TodayScheduleBoard({
 
   return (
     <div className="space-y-8">
+      <AnalyticsTracker pageType="schedule" />
       {highlightMatch && (
         <section
           aria-labelledby="proximo-jogo-heading"
@@ -250,6 +254,15 @@ export function TodayScheduleBoard({
                     href={highlightBroadcast.officialUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackClientEvent("watch_clicked", {
+                        fixtureId: highlightMatch.id,
+                        properties: {
+                          platform: highlightBroadcast.platform,
+                          placement: "hero",
+                        },
+                      })
+                    }
                     className="inline-flex items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-100 transition hover:border-zinc-500 hover:bg-zinc-800"
                   >
                     Onde assistir ↗
@@ -330,18 +343,33 @@ export function TodayScheduleBoard({
         <div className="flex flex-wrap gap-2">
           <FilterPill
             active={onlyAvailableNow}
-            onClick={() => setOnlyAvailableNow((v) => !v)}
+            onClick={() => {
+              setOnlyAvailableNow((v) => !v);
+              trackClientEvent("filter_used", {
+                properties: { filter: "available_now" },
+              });
+            }}
             label="Disponível agora"
           />
           <FilterPill
             active={onlyMarathon}
-            onClick={() => setOnlyMarathon((v) => !v)}
+            onClick={() => {
+              setOnlyMarathon((v) => !v);
+              trackClientEvent("filter_used", {
+                properties: { filter: "marathon" },
+              });
+            }}
             label={`Minha Maratona (${markedIds.length})`}
           />
           {availableDates.length > 1 && (
             <FilterPill
               active={onlyWeekend}
-              onClick={() => setOnlyWeekend((v) => !v)}
+              onClick={() => {
+                setOnlyWeekend((v) => !v);
+                trackClientEvent("filter_used", {
+                  properties: { filter: "weekend" },
+                });
+              }}
               label="Fim de semana"
             />
           )}
@@ -349,18 +377,24 @@ export function TodayScheduleBoard({
             <>
               <FilterPill
                 active={selectedPlatform === "youtube"}
-                onClick={() =>
-                  setSelectedPlatform((p) => (p === "youtube" ? "" : "youtube"))
-                }
+                onClick={() => {
+                  setSelectedPlatform((p) => (p === "youtube" ? "" : "youtube"));
+                  trackClientEvent("filter_used", {
+                    properties: { filter: "platform", value: "youtube" },
+                  });
+                }}
                 label="YouTube — gratuito"
               />
               <FilterPill
                 active={selectedPlatform === "disney_plus"}
-                onClick={() =>
+                onClick={() => {
                   setSelectedPlatform((p) =>
                     p === "disney_plus" ? "" : "disney_plus"
-                  )
-                }
+                  );
+                  trackClientEvent("filter_used", {
+                    properties: { filter: "platform", value: "disney_plus" },
+                  });
+                }}
                 label="Disney+ — requer assinatura"
               />
             </>
@@ -488,6 +522,15 @@ export function TodayScheduleBoard({
                               href={primaryBroadcast.officialUrl}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() =>
+                                trackClientEvent("watch_clicked", {
+                                  fixtureId: match.id,
+                                  properties: {
+                                    platform: primaryBroadcast.platform,
+                                    placement: "card",
+                                  },
+                                })
+                              }
                               className="text-xs font-semibold text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-emerald-300"
                             >
                               Assistir oficial ↗
@@ -511,13 +554,7 @@ export function TodayScheduleBoard({
         )}
       </section>
 
-      <aside
-        aria-label="Espaço reservado para publicidade"
-        className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 px-4 py-5 text-center text-xs text-zinc-500"
-      >
-        Espaço reservado para publicidade — ativado somente após validação da
-        retenção
-      </aside>
+      <AdSlotPlaceholder slotName="agenda-rodape" />
     </div>
   );
 }
