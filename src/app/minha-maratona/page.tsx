@@ -7,7 +7,7 @@ import { getUpcomingSchedule } from "@/lib/data/repository";
 export const metadata: Metadata = {
   title: "Minha Maratona de Futebol — Meu Sábado e Meu Domingo",
   description:
-    "Organize sua sequência de partidas marcadas em horário de Brasília, veja intervalos livres e encaixe novos jogos.",
+    "Organize sua sequência de partidas marcadas em horário de Brasília, veja intervalos livres e encaixe novas partidas.",
   robots: {
     index: false,
     follow: false,
@@ -35,7 +35,7 @@ export default async function MinhaMaratonaPage() {
         </h1>
         <p className="mt-1.5 text-sm text-zinc-400">
           Sua sequência cronológica de partidas marcadas, com intervalos entre
-          jogos e modos Meu sábado / Meu domingo.
+          partidas e modos Meu sábado / Meu domingo.
         </p>
       </div>
 

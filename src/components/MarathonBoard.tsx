@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useMarkings } from "@/hooks/useMarkings";
 import {
   buildMarathonSequence,
   filterMarathonByMode,
@@ -26,74 +27,27 @@ export function MarathonBoard({
   upcomingMatches,
   generatedAtIso,
 }: MarathonBoardProps) {
-  const [markedIds, setMarkedIds] = useState<string[]>([]);
-  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
+  const { markedSet, pendingIds, isLoaded, setMarking } = useMarkings();
   const [mode, setMode] = useState<MarathonMode>("all");
-  const [isLoaded, setIsLoaded] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/markings", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { markedFixtureIds?: string[] } | null) => {
-        if (!cancelled && data?.markedFixtureIds) {
-          setMarkedIds(data.markedFixtureIds);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoaded(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const markedSet = useMemo(() => new Set(markedIds), [markedIds]);
+  const referenceDate = useMemo(
+    () => new Date(generatedAtIso),
+    [generatedAtIso]
+  );
 
   const markedMatches = useMemo(() => {
     const selected = upcomingMatches.filter((m) => markedSet.has(m.id));
-    return filterMarathonByMode(selected, mode, new Date(generatedAtIso));
-  }, [upcomingMatches, markedSet, mode, generatedAtIso]);
+    return filterMarathonByMode(selected, mode, referenceDate);
+  }, [upcomingMatches, markedSet, mode, referenceDate]);
 
   const candidateMatches = useMemo(() => {
-    return filterMarathonByMode(
-      upcomingMatches,
-      mode,
-      new Date(generatedAtIso)
-    );
-  }, [upcomingMatches, mode, generatedAtIso]);
+    return filterMarathonByMode(upcomingMatches, mode, referenceDate);
+  }, [upcomingMatches, mode, referenceDate]);
 
   const sequence = useMemo(
     () => buildMarathonSequence(markedMatches, candidateMatches),
     [markedMatches, candidateMatches]
   );
-
-  async function setMarking(fixtureId: string, marked: boolean) {
-    setMarkedIds((prev) =>
-      marked
-        ? Array.from(new Set([...prev, fixtureId]))
-        : prev.filter((id) => id !== fixtureId)
-    );
-    setPendingIds((prev) => ({ ...prev, [fixtureId]: true }));
-
-    try {
-      const res = await fetch("/api/markings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fixtureId, marked }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { markedFixtureIds: string[] };
-        setMarkedIds(data.markedFixtureIds);
-      }
-    } finally {
-      setPendingIds((prev) => {
-        const next = { ...prev };
-        delete next[fixtureId];
-        return next;
-      });
-    }
-  }
 
   return (
     <div className="space-y-6">

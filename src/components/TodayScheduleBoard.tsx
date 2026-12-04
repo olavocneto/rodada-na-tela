@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useMarkings } from "@/hooks/useMarkings";
 import {
   buildTimelineSlots,
   filterMatches,
@@ -39,16 +40,6 @@ function formatCountdown(targetIso: string, nowMs: number): string {
   return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
 }
 
-function updateMarkedIdsList(
-  prev: string[],
-  fixtureId: string,
-  marked: boolean
-): string[] {
-  return marked
-    ? Array.from(new Set([...prev, fixtureId]))
-    : prev.filter((id) => id !== fixtureId);
-}
-
 function FilterPill({
   active,
   onClick,
@@ -82,8 +73,13 @@ export function TodayScheduleBoard({
   hidePlatformFilter = false,
   hideCompetitionFilter = false,
 }: TodayScheduleBoardProps) {
-  const [markedIds, setMarkedIds] = useState<string[]>([]);
-  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
+  const {
+    markedIds,
+    markedSet,
+    pendingIds,
+    error: feedbackError,
+    toggleMarking,
+  } = useMarkings();
   const [selectedDateKey, setSelectedDateKey] = useState<string>("");
   const [selectedCompetition, setSelectedCompetition] = useState<string>("");
   const [teamQuery, setTeamQuery] = useState<string>("");
@@ -94,24 +90,6 @@ export function TodayScheduleBoard({
   const [nowMs, setNowMs] = useState<number>(() =>
     new Date(generatedAtIso).getTime()
   );
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/markings", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { markedFixtureIds?: string[] } | null) => {
-        if (!cancelled && data?.markedFixtureIds) {
-          setMarkedIds(data.markedFixtureIds);
-        }
-      })
-      .catch(() => {
-        // Keep initial empty state silently if offline
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -119,8 +97,6 @@ export function TodayScheduleBoard({
     }, 1000);
     return () => clearInterval(interval);
   }, []);
-
-  const markedSet = useMemo(() => new Set(markedIds), [markedIds]);
 
   const availableDates = useMemo(() => {
     const keys = new Set<string>();
@@ -197,41 +173,6 @@ export function TodayScheduleBoard({
     setOnlyMarathon(false);
   }
 
-  async function toggleMark(fixtureId: string) {
-    const currentlyMarked = markedSet.has(fixtureId);
-    const nextMarked = !currentlyMarked;
-    setFeedbackError(null);
-
-    setMarkedIds((prev) => updateMarkedIdsList(prev, fixtureId, nextMarked));
-    setPendingIds((prev) => ({ ...prev, [fixtureId]: true }));
-
-    try {
-      const res = await fetch("/api/markings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fixtureId, marked: nextMarked }),
-      });
-
-      if (!res.ok) {
-        throw new Error("Falha ao salvar marcação");
-      }
-
-      const data = (await res.json()) as { markedFixtureIds: string[] };
-      setMarkedIds(data.markedFixtureIds);
-    } catch {
-      setMarkedIds((prev) =>
-        updateMarkedIdsList(prev, fixtureId, currentlyMarked)
-      );
-      setFeedbackError("Não foi possível salvar sua marcação. Tente novamente.");
-    } finally {
-      setPendingIds((prev) => {
-        const next = { ...prev };
-        delete next[fixtureId];
-        return next;
-      });
-    }
-  }
-
   const highlightBroadcast = highlightMatch
     ? getPrimaryBroadcast(highlightMatch.broadcasts)
     : null;
@@ -297,7 +238,7 @@ export function TodayScheduleBoard({
               <MarkMatchButton
                 isMarked={highlightMarked}
                 isSaving={Boolean(pendingIds[highlightMatch.id])}
-                onClick={() => toggleMark(highlightMatch.id)}
+                onClick={() => toggleMarking(highlightMatch.id)}
                 markedLabel="✓ Partida marcada"
                 unmarkedLabel="+ Marcar partida"
                 size="md"
@@ -535,7 +476,7 @@ export function TodayScheduleBoard({
                           <MarkMatchButton
                             isMarked={isMarked}
                             isSaving={isSaving}
-                            onClick={() => toggleMark(match.id)}
+                            onClick={() => toggleMarking(match.id)}
                           />
 
                           {primaryBroadcast?.status === "confirmed" &&
