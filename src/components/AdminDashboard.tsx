@@ -583,16 +583,33 @@ export function AdminDashboard({
           {syncRuns.map((run) => (
             <div
               key={run.id}
-              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-[#374151]"
+              className="space-y-1 px-4 py-2.5 text-xs text-[#374151]"
             >
-              <span>
-                <strong className="text-[#111827]">{run.jobName}</strong> (
-                {run.status})
-              </span>
-              <span className="text-[#4B5563] tabular-nums">
-                Requisições: {run.requestsUsed}, Partidas: {run.fixturesUpserted}
-                , Mudanças: {run.changesDetected}
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <strong className="text-[#111827]">{run.jobName}</strong>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                      run.status === "failed"
+                        ? "bg-red-50 text-red-700"
+                        : run.status === "succeeded"
+                          ? "bg-[#ECFDF5] text-[#065F46]"
+                          : "bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    {run.status}
+                  </span>
+                </span>
+                <span className="text-[#4B5563] tabular-nums">
+                  Requisições: {run.requestsUsed}, Partidas: {run.fixturesUpserted}
+                  , Mudanças: {run.changesDetected}
+                </span>
+              </div>
+              {run.errorMessage && (
+                <p className="rounded bg-red-50 px-2.5 py-1.5 text-[11px] text-red-800 break-words">
+                  <strong>Erro:</strong> {run.errorMessage}
+                </p>
+              )}
             </div>
           ))}
         </div>
