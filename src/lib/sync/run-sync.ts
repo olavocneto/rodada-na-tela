@@ -114,8 +114,21 @@ export async function runFixturesSync(params: {
     const dates = buildBatchDateWindow(now, daysAhead);
 
     for (const dateKey of dates) {
-      const rawFixtures = await params.fetchFixturesByDate(dateKey);
-      requestsUsed += 1;
+      let rawFixtures: ApiFootballRawFixture[];
+      try {
+        rawFixtures = await params.fetchFixturesByDate(dateKey);
+        requestsUsed += 1;
+      } catch (fetchErr) {
+        const msg =
+          fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+        if (
+          requestsUsed > 0 &&
+          msg.includes("Free plans do not have access to this date")
+        ) {
+          break;
+        }
+        throw fetchErr;
+      }
 
       for (const raw of rawFixtures) {
         const rule = activeCompetitions.get(raw.league.id);

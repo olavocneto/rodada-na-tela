@@ -226,4 +226,37 @@ describe("runFixturesSync orchestrator (#5)", () => {
     expect(result.errorMessage).toContain("503");
     expect(syncRuns[0].status).toBe("failed");
   });
+
+  it("stops gracefully and succeeds when API-Football Free plan blocks future dates after syncing available days", async () => {
+    const syncRuns: Array<{ status: string; requestsUsed: number }> = [];
+    const store: SyncStoreAdapter = {
+      getActiveCompetitionsByLeagueId: async () =>
+        new Map([[71, { id: "comp-brasileirao-a" }]]),
+      getExistingFixtureByApiId: async () => null,
+      upsertFixture: async () => ({ fixtureId: "fix-1" }),
+      recordChangeEvents: async () => {},
+      startSyncRun: async () => "run-free",
+      finishSyncRun: async (_id, res) => {
+        syncRuns.push({ status: res.status, requestsUsed: res.requestsUsed });
+      },
+    };
+
+    const result = await runFixturesSync({
+      now: new Date("2026-12-05T12:00:00.000Z"),
+      daysAhead: 7,
+      fetchFixturesByDate: async (dateKey) => {
+        if (dateKey === "2026-12-05" || dateKey === "2026-12-06") {
+          return [makeRawFixture()];
+        }
+        throw new Error(
+          'API-Football error: {"plan":"Free plans do not have access to this date, try from 2026-12-04 to 2026-12-06."}'
+        );
+      },
+      store,
+    });
+
+    expect(result.status).toBe("succeeded");
+    expect(result.fixturesUpserted).toBe(2);
+    expect(syncRuns[0].status).toBe("succeeded");
+  });
 });
