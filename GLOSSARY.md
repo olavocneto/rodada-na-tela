@@ -17,11 +17,11 @@ Confronto agendado entre dois clubes dentro de uma **Competição**, com data, h
 _Avoid_: Jogo, fixture, confronto
 
 **Plataforma**:
-Serviço oficial de exibição coberto pelo produto no Brasil: YouTube aberto (gratuito) ou Disney+ (requer assinatura).
-_Avoid_: Streaming, provedor, serviço
+Categoria oficial de exibição no Brasil: YouTube aberto (gratuito), TV Aberta (gratuito), Disney+ (requer assinatura), TV Fechada (requer assinatura), Pay-per-view (Premiere) ou Plataforma paga (Prime Video, Max, Paramount+, Globoplay).
+_Avoid_: Provedor, serviço
 
 **Transmissão**:
-Vínculo oficial que indica em qual **Plataforma**, canal e endereço uma **Partida** será exibida no Brasil, sempre em um de três estados: **Confirmada**, **Não confirmada** ou **Fora do YouTube/Disney+**.
+Vínculo oficial que indica em qual **Plataforma** e canal uma **Partida** será exibida no Brasil, sempre em um de três estados: **Confirmada**, **Não confirmada** ou **Sem transmissão no Brasil**.
 _Avoid_: Stream, link, exibição
 
 **Marcação**:

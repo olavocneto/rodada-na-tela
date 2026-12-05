@@ -32,7 +32,7 @@ export async function generateMetadata({
   if (!match) return { title: "Partida não encontrada" };
 
   const title = `${match.homeTeam.name} x ${match.awayTeam.name} — Onde Assistir e Horário (${formatBrasiliaTime(match.effectiveKickoffAt)})`;
-  const description = `Saiba onde assistir ${match.homeTeam.name} x ${match.awayTeam.name} pela ${match.competition.name} em horário de Brasília (YouTube aberto e Disney+) e marque a partida na sua maratona.`;
+  const description = `Saiba onde assistir ${match.homeTeam.name} x ${match.awayTeam.name} pela ${match.competition.name} no Brasil e marque a partida na sua maratona.`;
 
   return buildPublicMetadata({
     title,

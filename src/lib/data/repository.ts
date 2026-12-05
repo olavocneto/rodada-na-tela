@@ -348,7 +348,8 @@ export async function getMatchBySlug(
       .maybeSingle();
 
     if (!error && data) {
-      return mapSupabaseFixture(data as unknown as SupabaseFixtureRow);
+      const mapped = mapSupabaseFixture(data as unknown as SupabaseFixtureRow);
+      return isMatchVisibleOnPublicSchedule(mapped) ? mapped : null;
     }
   }
 

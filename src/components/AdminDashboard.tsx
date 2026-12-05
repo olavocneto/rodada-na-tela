@@ -36,6 +36,7 @@ export interface AdminReviewItem {
   syncedStatus: string;
   effectiveKickoffAt: string;
   effectiveStatus: string;
+  broadcastSummary?: string | null;
 }
 
 const INPUT_CLASS =
@@ -308,8 +309,20 @@ export function AdminDashboard({
                       {item.syncedStatus})
                     </p>
                   </div>
+                  {item.broadcastSummary && (
+                    <p className="text-[#374151]">
+                      <strong>Transmissão (IA):</strong> {item.broadcastSummary}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => selectFixture(item.id)}
+                    className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#374151] hover:border-[#9CA3AF]"
+                  >
+                    Editar
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleReviewAction(item.id, "accept_api")}

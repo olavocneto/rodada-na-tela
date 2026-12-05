@@ -1,8 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { EstadoTransmissao } from "../domain/types";
-import type {
-  BroadcastCandidateFixture,
-  BroadcastSyncStoreAdapter,
+import { searchBroadcastsWithGemini } from "./gemini-broadcasts";
+import {
+  runBroadcastsSync,
+  type BroadcastCandidateFixture,
+  type BroadcastSyncStoreAdapter,
 } from "./run-broadcasts-sync";
 
 interface RawCandidateRow {
@@ -108,19 +110,23 @@ export function createSupabaseBroadcastSyncStore(): BroadcastSyncStoreAdapter {
 
       if (deleteErr) throw deleteErr;
 
+      const baseRow = {
+        fixture_id: fixtureId,
+        official_url: null,
+        region_code: "BR",
+        is_manual_override: false,
+        source_type: "ai_grounded" as const,
+        confidence: result.confidence,
+        source_urls: result.sourceUrls,
+        last_checked_at: checkedAtIso,
+      };
+
       if (result.outcome === "confirmed") {
         const rows = result.channels.map((ch) => ({
-          fixture_id: fixtureId,
+          ...baseRow,
           status: "confirmed" as const,
           platform: ch.platform,
           channel_name: ch.channelName,
-          official_url: null,
-          region_code: "BR",
-          is_manual_override: false,
-          source_type: "ai_grounded",
-          confidence: result.confidence,
-          source_urls: result.sourceUrls,
-          last_checked_at: checkedAtIso,
           verified_at: checkedAtIso,
         }));
 
@@ -130,33 +136,19 @@ export function createSupabaseBroadcastSyncStore(): BroadcastSyncStoreAdapter {
         if (insertErr) throw insertErr;
       } else if (result.outcome === "no_brazil_broadcast") {
         const { error: insertErr } = await supabase.from("broadcasts").insert({
-          fixture_id: fixtureId,
+          ...baseRow,
           status: "not_on_supported_platforms",
           platform: null,
           channel_name: null,
-          official_url: null,
-          region_code: "BR",
-          is_manual_override: false,
-          source_type: "ai_grounded",
-          confidence: result.confidence,
-          source_urls: result.sourceUrls,
-          last_checked_at: checkedAtIso,
           verified_at: checkedAtIso,
         });
         if (insertErr) throw insertErr;
       } else {
         const { error: insertErr } = await supabase.from("broadcasts").insert({
-          fixture_id: fixtureId,
+          ...baseRow,
           status: "unconfirmed",
           platform: null,
           channel_name: null,
-          official_url: null,
-          region_code: "BR",
-          is_manual_override: false,
-          source_type: "ai_grounded",
-          confidence: result.confidence,
-          source_urls: result.sourceUrls,
-          last_checked_at: checkedAtIso,
         });
         if (insertErr) throw insertErr;
       }
@@ -194,4 +186,35 @@ export function createSupabaseBroadcastSyncStore(): BroadcastSyncStoreAdapter {
         .eq("id", runId);
     },
   };
+}
+
+/**
+ * Runs broadcasts sync using server environment configuration (GEMINI_API_KEY, API_FOOTBALL_DAYS_AHEAD).
+ */
+export async function executeConfiguredBroadcastsSync(options?: {
+  jobName?: string;
+  fixtureId?: string;
+  force?: boolean;
+}) {
+  const geminiApiKey = process.env.GEMINI_API_KEY;
+  if (!geminiApiKey) {
+    return { missingApiKey: true as const };
+  }
+
+  const daysAheadEnv = Number(process.env.API_FOOTBALL_DAYS_AHEAD);
+  const daysAhead =
+    Number.isFinite(daysAheadEnv) && daysAheadEnv > 0 ? daysAheadEnv : 7;
+
+  const store = createSupabaseBroadcastSyncStore();
+  const result = await runBroadcastsSync({
+    jobName: options?.jobName,
+    daysAhead,
+    fixtureId: options?.fixtureId,
+    force: options?.force,
+    searchBatch: (batch) =>
+      searchBroadcastsWithGemini(batch, { apiKey: geminiApiKey }),
+    store,
+  });
+
+  return { missingApiKey: false as const, result };
 }

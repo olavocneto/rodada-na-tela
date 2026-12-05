@@ -1,8 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { searchBroadcastsWithGemini } from "@/lib/sync/gemini-broadcasts";
-import { runBroadcastsSync } from "@/lib/sync/run-broadcasts-sync";
-import { createSupabaseBroadcastSyncStore } from "@/lib/sync/supabase-broadcast-store";
+import { executeConfiguredBroadcastsSync } from "@/lib/sync/supabase-broadcast-store";
 
 export async function POST(request: Request) {
   const cronSecret = process.env.SYNC_CRON_SECRET || process.env.CRON_SECRET;
@@ -12,27 +10,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const geminiApiKey = process.env.GEMINI_API_KEY;
-  if (!geminiApiKey) {
+  const execution = await executeConfiguredBroadcastsSync({
+    jobName: "sync-broadcasts",
+  });
+  if (execution.missingApiKey) {
     return NextResponse.json(
       { error: "GEMINI_API_KEY não configurada no servidor." },
       { status: 500 }
     );
   }
 
-  const daysAheadEnv = Number(process.env.API_FOOTBALL_DAYS_AHEAD);
-  const daysAhead =
-    Number.isFinite(daysAheadEnv) && daysAheadEnv > 0 ? daysAheadEnv : 7;
-
-  const store = createSupabaseBroadcastSyncStore();
-  const result = await runBroadcastsSync({
-    daysAhead,
-    searchBatch: (batch) =>
-      searchBroadcastsWithGemini(batch, { apiKey: geminiApiKey }),
-    store,
-  });
-
-  if (result.status === "succeeded") {
+  if (execution.result.status === "succeeded") {
     revalidatePath("/");
     revalidatePath("/jogos-de-amanha");
     revalidatePath("/jogos-do-fim-de-semana");
@@ -40,7 +28,7 @@ export async function POST(request: Request) {
     revalidatePath("/jogos-na-disney-plus");
   }
 
-  return NextResponse.json(result, {
-    status: result.status === "succeeded" ? 200 : 502,
+  return NextResponse.json(execution.result, {
+    status: execution.result.status === "succeeded" ? 200 : 502,
   });
 }
