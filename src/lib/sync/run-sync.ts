@@ -1,5 +1,5 @@
 import { resolveFixtureWithOverrides } from "../domain/schedule";
-import type { CorrecaoManual, Plataforma, SituacaoPartida } from "../domain/types";
+import type { CorrecaoManual, SituacaoPartida } from "../domain/types";
 import {
   buildBatchDateWindow,
   detectFixtureChanges,
@@ -11,9 +11,6 @@ import {
 
 export interface ActiveCompetitionRule {
   id: string;
-  defaultPlatform: Plataforma | null;
-  defaultChannelName: string | null;
-  defaultOfficialUrl: string | null;
 }
 
 export interface ExistingFixtureSnapshot {
@@ -42,10 +39,6 @@ export interface SyncStoreAdapter {
       lastSyncedAt: string;
     }
   ) => Promise<{ fixtureId: string }>;
-  ensureDefaultBroadcast: (
-    fixtureId: string,
-    rule: ActiveCompetitionRule
-  ) => Promise<void>;
   recordChangeEvents: (
     fixtureId: string,
     events: FixtureChangeEvent[]
@@ -61,6 +54,42 @@ export interface SyncStoreAdapter {
       errorMessage?: string;
     }
   ) => Promise<void>;
+  getLatestPayloadSnapshot?: (
+    dateKey: string
+  ) => Promise<ApiFootballRawFixture[] | null>;
+  savePayloadSnapshot?: (params: {
+    dateKey: string;
+    requestUrl: string;
+    payload: ApiFootballRawFixture[];
+  }) => Promise<void>;
+}
+
+export function createCachedFixturesFetcher(params: {
+  fetchFromApi: (dateKey: string) => Promise<ApiFootballRawFixture[]>;
+  store: Pick<
+    SyncStoreAdapter,
+    "getLatestPayloadSnapshot" | "savePayloadSnapshot"
+  >;
+  useCache?: boolean;
+}) {
+  return async (dateKey: string): Promise<ApiFootballRawFixture[]> => {
+    if (params.useCache && params.store.getLatestPayloadSnapshot) {
+      const cached = await params.store.getLatestPayloadSnapshot(dateKey);
+      if (cached) return cached;
+    }
+
+    const fixtures = await params.fetchFromApi(dateKey);
+
+    if (params.store.savePayloadSnapshot) {
+      await params.store.savePayloadSnapshot({
+        dateKey,
+        requestUrl: `https://v3.football.api-sports.io/fixtures?date=${dateKey}&timezone=America/Sao_Paulo`,
+        payload: fixtures,
+      });
+    }
+
+    return fixtures;
+  };
 }
 
 export async function runFixturesSync(params: {
@@ -120,8 +149,6 @@ export async function runFixturesSync(params: {
           lastSyncedAt: now.toISOString(),
         });
         fixturesUpserted += 1;
-
-        await params.store.ensureDefaultBroadcast(fixtureId, rule);
 
         if (existing) {
           const events = detectFixtureChanges({

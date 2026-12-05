@@ -7,6 +7,9 @@ import {
   buildTimelineSlots,
   filterMatches,
   formatBrasiliaTime,
+  formatLocalDateLabel,
+  formatLocalShortDate,
+  formatLocalTime,
   getBrasiliaDateKey,
   getBrasiliaDayUtcBounds,
   getBroadcastStateLabel,
@@ -26,6 +29,18 @@ describe("Brasília timezone & UTC boundaries", () => {
     expect(getBrasiliaDateKey(new Date(utc))).toBe("2026-12-04");
   });
 
+  it("formats match times and dates in the given user timezone", () => {
+    const utc = "2026-12-05T00:30:00.000Z";
+    expect(formatLocalTime(utc, "America/Sao_Paulo")).toBe("21:30");
+    expect(formatLocalTime(utc, "America/Manaus")).toBe("20:30");
+    expect(formatLocalTime(utc, "Europe/Lisbon")).toBe("00:30");
+    expect(formatLocalShortDate(utc, "America/Manaus")).toBe("04/12");
+    expect(formatLocalShortDate(utc, "Europe/Lisbon")).toBe("05/12");
+    expect(formatLocalDateLabel(new Date(utc), "America/Manaus")).toContain(
+      "4 de dezembro"
+    );
+  });
+
   it("computes exact 24h UTC bounds for a Brasília calendar date", () => {
     const bounds = getBrasiliaDayUtcBounds("2026-12-04");
     expect(bounds.startUtc).toBe("2026-12-04T03:00:00.000Z");
@@ -34,11 +49,34 @@ describe("Brasília timezone & UTC boundaries", () => {
 });
 
 describe("Broadcast display & Disponível Agora rules", () => {
-  it("clearly distinguishes YouTube (free) and Disney+ (subscription)", () => {
+  it("clearly distinguishes all 6 Brazilian broadcast platforms", () => {
     expect(getPlatformDisplay("youtube").fullLabel).toBe("YouTube — gratuito");
     expect(getPlatformDisplay("disney_plus").fullLabel).toBe(
       "Disney+ — requer assinatura"
     );
+    expect(getPlatformDisplay("tv_aberta").fullLabel).toBe(
+      "TV Aberta — gratuito"
+    );
+    expect(getPlatformDisplay("tv_fechada").fullLabel).toBe(
+      "TV Fechada — requer assinatura"
+    );
+    expect(getPlatformDisplay("ppv").fullLabel).toBe(
+      "Pay-per-view — requer assinatura"
+    );
+    expect(getPlatformDisplay("streaming_pago").fullLabel).toBe(
+      "Streaming — requer assinatura"
+    );
+  });
+
+  it("hides matches confirmed without Brazil broadcast from public schedule filters", () => {
+    const matches = createSeedMatchesForDate("2026-12-04");
+    const visible = filterMatches(matches, {});
+    expect(
+      visible.some((m) =>
+        m.broadcasts.every((b) => b.status === "not_on_supported_platforms")
+      )
+    ).toBe(false);
+    expect(visible).toHaveLength(matches.length - 1);
   });
 
   it("exposes all three explicit broadcast states", () => {
@@ -47,7 +85,7 @@ describe("Broadcast display & Disponível Agora rules", () => {
       "Transmissão não confirmada"
     );
     expect(getBroadcastStateLabel("not_on_supported_platforms")).toBe(
-      "Fora do YouTube/Disney+"
+      "Sem transmissão no Brasil"
     );
   });
 
@@ -158,8 +196,8 @@ describe("Marathon timeline, next highlight & SportsEvent JSON-LD", () => {
     expect(jsonLd.itemListElement).toHaveLength(matches.length);
     expect(jsonLd.itemListElement[0].item["@type"]).toBe("SportsEvent");
     expect(jsonLd.itemListElement[0].item.name).toBe("Arsenal x Liverpool");
-    expect(jsonLd.itemListElement[0].item.broadcastOfEvent?.url).toBe(
-      "https://www.disneyplus.com/pt-br"
+    expect(jsonLd.itemListElement[0].item.broadcastOfEvent?.name).toBe(
+      "ESPN / Disney+"
     );
   });
 });
@@ -182,7 +220,7 @@ describe("Date windows & schedule filters (#3)", () => {
       filterMatches(matches, { competitionSlug: "campeonato-paulista" })
     ).toHaveLength(1);
 
-    expect(filterMatches(matches, { teamQuery: "flamengo" })).toHaveLength(1);
+    expect(filterMatches(matches, { teamQuery: "corinthians" })).toHaveLength(1);
 
     expect(filterMatches(matches, { platform: "youtube" })).toHaveLength(2);
 
@@ -204,6 +242,6 @@ describe("Date windows & schedule filters (#3)", () => {
     expect(jsonLd.url).toBe(
       `https://rodadanatela.com.br/jogos/${match.slug}`
     );
-    expect(jsonLd.broadcastOfEvent?.url).toBe("https://www.youtube.com/@CazeTV");
+    expect(jsonLd.broadcastOfEvent?.name).toBe("CazéTV");
   });
 });

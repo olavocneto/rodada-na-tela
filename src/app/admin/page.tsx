@@ -9,7 +9,6 @@ import { AdminLoginForm } from "@/components/AdminLoginForm";
 import { SiteShell } from "@/components/SiteShell";
 import { getAuthenticatedAdmin } from "@/lib/admin/auth";
 import { getUpcomingSchedule } from "@/lib/data/repository";
-import type { Plataforma } from "@/lib/domain/types";
 
 export const metadata: Metadata = {
   title: "Administração — Rodada na Tela",
@@ -27,7 +26,7 @@ async function AdminGate() {
   }
 
   const [fixtures, reviewRes, compsRes, runsRes] = await Promise.all([
-    getUpcomingSchedule(7),
+    getUpcomingSchedule(7, new Date(), { includeNoBrazilBroadcast: true }),
     admin.supabase
       .from("fixtures")
       .select(
@@ -46,9 +45,7 @@ async function AdminGate() {
       .order("effective_kickoff_at", { ascending: true }),
     admin.supabase
       .from("competitions")
-      .select(
-        "id, name, slug, is_active, default_platform, default_channel_name, default_official_url"
-      )
+      .select("id, name, slug, is_active")
       .order("display_order", { ascending: true }),
     admin.supabase
       .from("sync_runs")
@@ -77,9 +74,6 @@ async function AdminGate() {
       name: c.name as string,
       slug: c.slug as string,
       isActive: Boolean(c.is_active),
-      defaultPlatform: c.default_platform as Plataforma | null,
-      defaultChannelName: c.default_channel_name as string | null,
-      defaultOfficialUrl: c.default_official_url as string | null,
     })
   );
 

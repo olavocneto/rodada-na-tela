@@ -116,9 +116,6 @@ describe("runFixturesSync orchestrator (#5)", () => {
             71,
             {
               id: "comp-brasileirao-a",
-              defaultPlatform: null,
-              defaultChannelName: null,
-              defaultOfficialUrl: null,
             },
           ],
         ]),
@@ -153,7 +150,6 @@ describe("runFixturesSync orchestrator (#5)", () => {
         });
         return { fixtureId: "fix-1" };
       },
-      ensureDefaultBroadcast: async () => {},
       recordChangeEvents: async (fixtureId, events) => {
         for (const ev of events) {
           changeEvents.push({ fixtureId, eventType: ev.eventType });
@@ -210,7 +206,6 @@ describe("runFixturesSync orchestrator (#5)", () => {
       getActiveCompetitionsByLeagueId: async () => new Map(),
       getExistingFixtureByApiId: async () => null,
       upsertFixture: async () => ({ fixtureId: "none" }),
-      ensureDefaultBroadcast: async () => {},
       recordChangeEvents: async () => {},
       startSyncRun: async () => "run-err",
       finishSyncRun: async (_id, res) => {

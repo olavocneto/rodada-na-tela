@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/admin/auth";
 import { invalidateScheduleCaches } from "@/lib/admin/cache";
-import type { Plataforma } from "@/lib/domain/types";
 
 export async function POST(request: Request) {
   const admin = await getAuthenticatedAdmin();
@@ -12,9 +11,6 @@ export async function POST(request: Request) {
   let body: {
     competitionId?: string;
     isActive?: boolean;
-    defaultPlatform?: Plataforma | null;
-    defaultChannelName?: string | null;
-    defaultOfficialUrl?: string | null;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -22,9 +18,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payload inválido." }, { status: 400 });
   }
 
-  if (!body.competitionId) {
+  if (!body.competitionId || typeof body.isActive !== "boolean") {
     return NextResponse.json(
-      { error: "Informe competitionId." },
+      { error: "Informe competitionId e isActive." },
       { status: 400 }
     );
   }
@@ -32,16 +28,7 @@ export async function POST(request: Request) {
   const { data: updated, error } = await admin.supabase
     .from("competitions")
     .update({
-      ...(typeof body.isActive === "boolean" ? { is_active: body.isActive } : {}),
-      ...(body.defaultPlatform !== undefined
-        ? { default_platform: body.defaultPlatform }
-        : {}),
-      ...(body.defaultChannelName !== undefined
-        ? { default_channel_name: body.defaultChannelName?.trim() || null }
-        : {}),
-      ...(body.defaultOfficialUrl !== undefined
-        ? { default_official_url: body.defaultOfficialUrl?.trim() || null }
-        : {}),
+      is_active: body.isActive,
       updated_at: new Date().toISOString(),
     })
     .eq("id", body.competitionId)

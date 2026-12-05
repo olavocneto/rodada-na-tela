@@ -37,11 +37,11 @@ export function formatBrasiliaDateLabel(date: Date = new Date()): string {
 }
 
 /**
- * Returns HH:mm in Brasília timezone.
+ * Returns HH:mm in the specified timezone (defaults to runtime/user local timezone).
  */
-export function formatBrasiliaTime(isoDate: string): string {
+export function formatLocalTime(isoDate: string, timeZone?: string): string {
   const formatter = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BRASILIA_TIMEZONE,
+    ...(timeZone ? { timeZone } : {}),
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -50,15 +50,42 @@ export function formatBrasiliaTime(isoDate: string): string {
 }
 
 /**
- * Returns DD/MM in Brasília timezone.
+ * Returns DD/MM in the specified timezone (defaults to runtime/user local timezone).
  */
-export function formatBrasiliaShortDate(isoDate: string): string {
+export function formatLocalShortDate(isoDate: string, timeZone?: string): string {
   const formatter = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: BRASILIA_TIMEZONE,
+    ...(timeZone ? { timeZone } : {}),
     day: "2-digit",
     month: "2-digit",
   });
   return formatter.format(new Date(isoDate));
+}
+
+/**
+ * Returns human-readable Portuguese date label in the specified timezone (defaults to runtime/user local timezone).
+ */
+export function formatLocalDateLabel(date: Date = new Date(), timeZone?: string): string {
+  const formatter = new Intl.DateTimeFormat("pt-BR", {
+    ...(timeZone ? { timeZone } : {}),
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return formatter.format(date);
+}
+
+/**
+ * Returns HH:mm in Brasília timezone.
+ */
+export function formatBrasiliaTime(isoDate: string): string {
+  return formatLocalTime(isoDate, BRASILIA_TIMEZONE);
+}
+
+/**
+ * Returns DD/MM in Brasília timezone.
+ */
+export function formatBrasiliaShortDate(isoDate: string): string {
+  return formatLocalShortDate(isoDate, BRASILIA_TIMEZONE);
 }
 
 /**
@@ -121,9 +148,21 @@ export interface ScheduleFilterOptions {
   weekendOnly?: boolean;
 }
 
+export function isMatchVisibleOnPublicSchedule(match: Partida): boolean {
+  if (match.broadcasts.length === 0) return true;
+  const hasConfirmedOrUnconfirmed = match.broadcasts.some(
+    (b) => b.status === "confirmed" || b.status === "unconfirmed"
+  );
+  if (hasConfirmedOrUnconfirmed) return true;
+  return !match.broadcasts.every(
+    (b) => b.status === "not_on_supported_platforms"
+  );
+}
+
 /**
  * Filters matches by Brasília date, competition, club query, confirmed platform,
  * Disponível Agora, or weekend window.
+ * Matches confirmed without Brazil broadcast are hidden from public schedule.
  */
 export function filterMatches(
   matches: Partida[],
@@ -136,6 +175,10 @@ export function filterMatches(
     : null;
 
   return matches.filter((match) => {
+    if (!isMatchVisibleOnPublicSchedule(match)) {
+      return false;
+    }
+
     if (filters.dateKey) {
       const matchDateKey = getBrasiliaDateKey(new Date(match.effectiveKickoffAt));
       if (matchDateKey !== filters.dateKey) return false;
@@ -179,20 +222,50 @@ export function getPlatformDisplay(platform: Plataforma): {
   fullLabel: string;
   isFree: boolean;
 } {
-  if (platform === "youtube") {
-    return {
-      name: "YouTube",
-      accessLabel: "gratuito",
-      fullLabel: "YouTube — gratuito",
-      isFree: true,
-    };
+  switch (platform) {
+    case "youtube":
+      return {
+        name: "YouTube",
+        accessLabel: "gratuito",
+        fullLabel: "YouTube — gratuito",
+        isFree: true,
+      };
+    case "disney_plus":
+      return {
+        name: "Disney+",
+        accessLabel: "requer assinatura",
+        fullLabel: "Disney+ — requer assinatura",
+        isFree: false,
+      };
+    case "tv_aberta":
+      return {
+        name: "TV Aberta",
+        accessLabel: "gratuito",
+        fullLabel: "TV Aberta — gratuito",
+        isFree: true,
+      };
+    case "tv_fechada":
+      return {
+        name: "TV Fechada",
+        accessLabel: "requer assinatura",
+        fullLabel: "TV Fechada — requer assinatura",
+        isFree: false,
+      };
+    case "ppv":
+      return {
+        name: "Pay-per-view",
+        accessLabel: "requer assinatura",
+        fullLabel: "Pay-per-view — requer assinatura",
+        isFree: false,
+      };
+    case "streaming_pago":
+      return {
+        name: "Streaming",
+        accessLabel: "requer assinatura",
+        fullLabel: "Streaming — requer assinatura",
+        isFree: false,
+      };
   }
-  return {
-    name: "Disney+",
-    accessLabel: "requer assinatura",
-    fullLabel: "Disney+ — requer assinatura",
-    isFree: false,
-  };
 }
 
 export function getBroadcastStateLabel(status: EstadoTransmissao): string {
@@ -202,7 +275,7 @@ export function getBroadcastStateLabel(status: EstadoTransmissao): string {
     case "unconfirmed":
       return "Transmissão não confirmada";
     case "not_on_supported_platforms":
-      return "Fora do YouTube/Disney+";
+      return "Sem transmissão no Brasil";
   }
 }
 
@@ -422,7 +495,7 @@ export function buildSingleMatchJsonLd(match: Partida, siteUrl: string) {
           },
         }
       : {}),
-    ...(primary?.status === "confirmed" && primary.officialUrl
+    ...(primary?.status === "confirmed" && (primary.channelName || primary.platform)
       ? {
           broadcastOfEvent: {
             "@type": "BroadcastEvent",
@@ -430,7 +503,6 @@ export function buildSingleMatchJsonLd(match: Partida, siteUrl: string) {
               primary.channelName ??
               getPlatformDisplay(primary.platform!).fullLabel,
             isLiveBroadcast: true,
-            url: primary.officialUrl,
           },
         }
       : {}),

@@ -8,21 +8,19 @@ import {
   buildMarathonSequence,
   formatDurationMinutes,
 } from "@/lib/domain/marathon";
+import { LocalShortDate, LocalTime } from "@/components/LocalDateTime";
 import {
   buildTimelineSlots,
   filterMatches,
   formatBrasiliaDateLabel,
-  formatBrasiliaShortDate,
-  formatBrasiliaTime,
   formatGapLabel,
   getBrasiliaDateKey,
   getMatchStatusLabel,
-  getPrimaryBroadcast,
 } from "@/lib/domain/schedule";
 import type { Partida, Plataforma } from "@/lib/domain/types";
 import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
 import { AnalyticsTracker } from "./AnalyticsTracker";
-import { BroadcastBadge } from "./BroadcastBadge";
+import { BroadcastBadgeList } from "./BroadcastBadge";
 import { MarkMatchButton } from "./MarkMatchButton";
 import { PushConsentBanner } from "./PushConsentBanner";
 
@@ -331,33 +329,33 @@ export function TodayScheduleBoard({
                 )}
                 {!hidePlatformFilter && (
                   <>
-                    <FilterPill
-                      active={selectedPlatform === "youtube"}
-                      onClick={() => {
-                        setSelectedPlatform((p) =>
-                          p === "youtube" ? "" : "youtube"
-                        );
-                        trackClientEvent("filter_used", {
-                          properties: { filter: "platform", value: "youtube" },
-                        });
-                      }}
-                      label="YouTube (gratuito)"
-                    />
-                    <FilterPill
-                      active={selectedPlatform === "disney_plus"}
-                      onClick={() => {
-                        setSelectedPlatform((p) =>
-                          p === "disney_plus" ? "" : "disney_plus"
-                        );
-                        trackClientEvent("filter_used", {
-                          properties: {
-                            filter: "platform",
-                            value: "disney_plus",
-                          },
-                        });
-                      }}
-                      label="Disney+ (assinatura)"
-                    />
+                    {(
+                      [
+                        { value: "youtube", label: "YouTube (gratuito)" },
+                        { value: "tv_aberta", label: "TV Aberta (gratuito)" },
+                        { value: "disney_plus", label: "Disney+" },
+                        { value: "tv_fechada", label: "TV Fechada" },
+                        { value: "ppv", label: "Premiere / PPV" },
+                        { value: "streaming_pago", label: "Streaming" },
+                      ] as const
+                    ).map((opt) => (
+                      <FilterPill
+                        key={opt.value}
+                        active={selectedPlatform === opt.value}
+                        onClick={() => {
+                          setSelectedPlatform((p) =>
+                            p === opt.value ? "" : opt.value
+                          );
+                          trackClientEvent("filter_used", {
+                            properties: {
+                              filter: "platform",
+                              value: opt.value,
+                            },
+                          });
+                        }}
+                        label={opt.label}
+                      />
+                    ))}
                   </>
                 )}
 
@@ -415,11 +413,11 @@ export function TodayScheduleBoard({
                         dateTime={slot.kickoffAt}
                         className="font-display text-2xl font-bold leading-none text-[#0F3D2E] tabular-nums"
                       >
-                        {slot.timeLabel}
+                        <LocalTime isoDate={slot.kickoffAt} />
                       </time>
                       {availableDates.length > 1 && (
                         <p className="mt-0.5 text-xs text-[#4B5563] tabular-nums">
-                          {formatBrasiliaShortDate(slot.kickoffAt)}
+                          <LocalShortDate isoDate={slot.kickoffAt} />
                         </p>
                       )}
                       {slot.minutesSincePreviousSlot !== null && (
@@ -432,9 +430,6 @@ export function TodayScheduleBoard({
                     {/* Partidas do mesmo horário */}
                     <div className="divide-y divide-[#F2F4F7]">
                       {slot.matches.map((match) => {
-                        const primaryBroadcast = getPrimaryBroadcast(
-                          match.broadcasts
-                        );
                         const isMarked = markedSet.has(match.id);
                         const isSaving = Boolean(pendingIds[match.id]);
 
@@ -471,7 +466,7 @@ export function TodayScheduleBoard({
                               </h3>
 
                               <div className="flex flex-wrap items-center gap-2">
-                                <BroadcastBadge broadcast={primaryBroadcast} />
+                                <BroadcastBadgeList broadcasts={match.broadcasts} />
                               </div>
                             </div>
 
@@ -534,7 +529,7 @@ export function TodayScheduleBoard({
                   <div className="flex items-start justify-between gap-2 rounded-md border border-[#E4E7EC] bg-white p-2.5">
                     <div className="min-w-0">
                       <p className="font-display text-sm font-bold text-[#0F3D2E] tabular-nums">
-                        {formatBrasiliaTime(match.effectiveKickoffAt)}
+                        <LocalTime isoDate={match.effectiveKickoffAt} />
                       </p>
                       <p className="truncate text-xs font-semibold text-[#111827]">
                         {match.homeTeam.shortName} x {match.awayTeam.shortName}

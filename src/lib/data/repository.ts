@@ -6,12 +6,16 @@ import {
   formatBrasiliaDateLabel,
   getBrasiliaDateKey,
   getBrasiliaDayUtcBounds,
+  isMatchVisibleOnPublicSchedule,
   sortMatchesByKickoff,
 } from "../domain/schedule";
 import type {
   AgendaDoDia,
   Competicao,
+  ConfiancaTransmissao,
   EstadoTransmissao,
+  FonteTransmissao,
+  GroundingSource,
   Partida,
   Plataforma,
   SituacaoPartida,
@@ -120,6 +124,10 @@ interface SupabaseFixtureRow {
     region_code: string;
     is_manual_override: boolean;
     verified_at: string | null;
+    source_type?: FonteTransmissao | null;
+    confidence?: ConfiancaTransmissao | null;
+    source_urls?: GroundingSource[] | null;
+    last_checked_at?: string | null;
   }>;
 }
 
@@ -133,6 +141,10 @@ function mapSupabaseFixture(row: SupabaseFixtureRow): Partida {
     regionCode: b.region_code,
     isManualOverride: b.is_manual_override,
     verifiedAt: b.verified_at,
+    sourceType: b.source_type ?? null,
+    confidence: b.confidence ?? null,
+    sourceUrls: b.source_urls ?? null,
+    lastCheckedAt: b.last_checked_at ?? null,
   }));
 
   return {
@@ -191,7 +203,7 @@ const FIXTURE_SELECT_QUERY = `
   competition:competitions!inner(id, slug, name, short_name, country, default_platform, default_channel_name),
   home_team:teams!fixtures_home_team_id_fkey(id, slug, name, short_name),
   away_team:teams!fixtures_away_team_id_fkey(id, slug, name, short_name),
-  broadcasts(id, status, platform, channel_name, official_url, region_code, is_manual_override, verified_at)
+  broadcasts(id, status, platform, channel_name, official_url, region_code, is_manual_override, verified_at, source_type, confidence, source_urls, last_checked_at)
 `;
 
 /**
@@ -221,7 +233,7 @@ export async function getScheduleForDate(
         dateKeyBrt,
         dateLabelPtBr,
         generatedAtIso: now.toISOString(),
-        matches: rows.map(mapSupabaseFixture),
+        matches: rows.map(mapSupabaseFixture).filter(isMatchVisibleOnPublicSchedule),
       };
     }
   }
@@ -230,7 +242,9 @@ export async function getScheduleForDate(
     dateKeyBrt,
     dateLabelPtBr,
     generatedAtIso: now.toISOString(),
-    matches: createSeedMatchesForDate(dateKeyBrt),
+    matches: createSeedMatchesForDate(dateKeyBrt).filter(
+      isMatchVisibleOnPublicSchedule
+    ),
   };
 }
 
@@ -249,12 +263,14 @@ export async function getTodaySchedule(
  */
 export async function getUpcomingSchedule(
   days: number = 7,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options?: { includeNoBrazilBroadcast?: boolean }
 ): Promise<Partida[]> {
   const startDateKey = getBrasiliaDateKey(now);
   const endDateKey = addDaysToBrasiliaDateKey(startDateKey, days);
   const { startUtc } = getBrasiliaDayUtcBounds(startDateKey);
   const { endUtc } = getBrasiliaDayUtcBounds(endDateKey);
+  const includeHidden = Boolean(options?.includeNoBrazilBroadcast);
 
   const supabase = getSupabaseServerClient();
   if (supabase) {
@@ -267,14 +283,20 @@ export async function getUpcomingSchedule(
 
     if (!error && data) {
       const rows = data as unknown as SupabaseFixtureRow[];
-      return rows.map(mapSupabaseFixture);
+      const mapped = rows.map(mapSupabaseFixture);
+      return includeHidden
+        ? mapped
+        : mapped.filter(isMatchVisibleOnPublicSchedule);
     }
   }
 
   const allMatches: Partida[] = [];
   for (let i = 0; i < days; i++) {
     const dateKey = addDaysToBrasiliaDateKey(startDateKey, i);
-    allMatches.push(...createSeedMatchesForDate(dateKey));
+    const seed = createSeedMatchesForDate(dateKey);
+    allMatches.push(
+      ...(includeHidden ? seed : seed.filter(isMatchVisibleOnPublicSchedule))
+    );
   }
   return sortMatchesByKickoff(allMatches);
 }

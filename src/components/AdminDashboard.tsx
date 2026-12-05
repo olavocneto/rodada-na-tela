@@ -15,9 +15,6 @@ export interface AdminCompetitionRow {
   name: string;
   slug: string;
   isActive: boolean;
-  defaultPlatform: Plataforma | null;
-  defaultChannelName: string | null;
-  defaultOfficialUrl: string | null;
 }
 
 export interface AdminSyncRunRow {
@@ -86,9 +83,6 @@ export function AdminDashboard({
   const [channelName, setChannelName] = useState<string>(
     selectedFixture?.broadcasts[0]?.channelName ?? ""
   );
-  const [officialUrl, setOfficialUrl] = useState<string>(
-    selectedFixture?.broadcasts[0]?.officialUrl ?? ""
-  );
   const [regionCode, setRegionCode] = useState<string>(
     selectedFixture?.broadcasts[0]?.regionCode ?? "BR"
   );
@@ -96,10 +90,6 @@ export function AdminDashboard({
   const [verifiedAtDate, setVerifiedAtDate] = useState<string>(() =>
     getBrasiliaDateKey(new Date())
   );
-  const [editingCompId, setEditingCompId] = useState<string>("");
-  const [compPlatform, setCompPlatform] = useState<Plataforma | "">("");
-  const [compChannel, setCompChannel] = useState<string>("");
-  const [compUrl, setCompUrl] = useState<string>("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -113,7 +103,6 @@ export function AdminDashboard({
     setBroadcastStatus(f.broadcasts[0]?.status ?? "unconfirmed");
     setPlatform(f.broadcasts[0]?.platform ?? "");
     setChannelName(f.broadcasts[0]?.channelName ?? "");
-    setOfficialUrl(f.broadcasts[0]?.officialUrl ?? "");
     setRegionCode(f.broadcasts[0]?.regionCode ?? "BR");
   }
 
@@ -135,7 +124,6 @@ export function AdminDashboard({
           broadcastStatus,
           platform: platform || null,
           channelName: channelName || null,
-          officialUrl: officialUrl || null,
           regionCode,
           source,
           verifiedAt: new Date(`${verifiedAtDate}T12:00:00-03:00`).toISOString(),
@@ -168,37 +156,6 @@ export function AdminDashboard({
       });
       if (res.ok) {
         setFeedback("Revisão registrada e fila atualizada.");
-        router.refresh();
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function startEditCompetition(comp: AdminCompetitionRow) {
-    setEditingCompId(comp.id);
-    setCompPlatform(comp.defaultPlatform ?? "");
-    setCompChannel(comp.defaultChannelName ?? "");
-    setCompUrl(comp.defaultOfficialUrl ?? "");
-  }
-
-  async function saveCompetitionDefaults(compId: string) {
-    setBusy(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/competitions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          competitionId: compId,
-          defaultPlatform: compPlatform || null,
-          defaultChannelName: compChannel || null,
-          defaultOfficialUrl: compUrl || null,
-        }),
-      });
-      if (res.ok) {
-        setEditingCompId("");
-        setFeedback("Regras padrão da competição atualizadas.");
         router.refresh();
       }
     } finally {
@@ -244,6 +201,33 @@ export function AdminDashboard({
     }
   }
 
+  async function triggerBroadcastsSync(fixtureId?: string) {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/sync-broadcasts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fixtureId ? { fixtureId, force: true } : {}),
+      });
+      const data = (await res.json()) as {
+        status?: string;
+        fixturesUpdated?: number;
+        requestsUsed?: number;
+        error?: string;
+        errorMessage?: string;
+      };
+      setFeedback(
+        res.ok
+          ? `Busca de canais (Gemini) concluída: ${data.fixturesUpdated ?? 0} partidas atualizadas (${data.requestsUsed ?? 0} lotes).`
+          : `Busca de canais falhou: ${data.error ?? data.errorMessage ?? "verifique o histórico abaixo."}`
+      );
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
     router.refresh();
@@ -256,14 +240,22 @@ export function AdminDashboard({
           Administrador autenticado:{" "}
           <strong className="text-[#111827]">{adminEmail}</strong>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={triggerManualSync}
             disabled={busy}
             className="cursor-pointer rounded-md bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
           >
-            Executar sincronização manual
+            Sincronizar partidas (API-Football)
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerBroadcastsSync()}
+            disabled={busy}
+            className="cursor-pointer rounded-md border border-[#0F3D2E] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F3D2E] hover:bg-[#ECFDF5] disabled:opacity-50"
+          >
+            Buscar canais (Gemini)
           </button>
           <button
             type="button"
@@ -413,7 +405,7 @@ export function AdminDashboard({
                 <option value="confirmed">Transmissão confirmada</option>
                 <option value="unconfirmed">Transmissão não confirmada</option>
                 <option value="not_on_supported_platforms">
-                  Fora do YouTube/Disney+
+                  Sem transmissão no Brasil
                 </option>
               </select>
             </label>
@@ -428,7 +420,11 @@ export function AdminDashboard({
               >
                 <option value="">Nenhuma</option>
                 <option value="youtube">YouTube (gratuito)</option>
-                <option value="disney_plus">Disney+ (requer assinatura)</option>
+                <option value="tv_aberta">TV Aberta (gratuito)</option>
+                <option value="disney_plus">Disney+ (assinatura)</option>
+                <option value="tv_fechada">TV Fechada (assinatura)</option>
+                <option value="ppv">Pay-per-view / Premiere</option>
+                <option value="streaming_pago">Streaming pago</option>
               </select>
             </label>
             <label className="block space-y-1 text-xs font-medium text-[#374151]">
@@ -449,21 +445,58 @@ export function AdminDashboard({
                 type="text"
                 value={channelName}
                 onChange={(e) => setChannelName(e.target.value)}
-                placeholder="Ex.: CazéTV"
+                placeholder="Ex.: Globo, SporTV, CazéTV, Premiere"
                 className={INPUT_CLASS}
               />
             </label>
-            <label className="block space-y-1 text-xs font-medium text-[#374151]">
-              <span>URL oficial</span>
-              <input
-                type="url"
-                value={officialUrl}
-                onChange={(e) => setOfficialUrl(e.target.value)}
-                placeholder="https://www.youtube.com/@CazeTV"
-                className={INPUT_CLASS}
-              />
-            </label>
+            <div className="flex items-end">
+              <button
+                type="button"
+                onClick={() =>
+                  selectedFixture && triggerBroadcastsSync(selectedFixture.id)
+                }
+                disabled={busy || !selectedFixture}
+                className="cursor-pointer rounded-md border border-[#0F3D2E] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F3D2E] hover:bg-[#ECFDF5] disabled:opacity-50"
+              >
+                Re-buscar canais desta partida (Gemini)
+              </button>
+            </div>
           </div>
+
+          {selectedFixture &&
+            selectedFixture.broadcasts.some(
+              (b) => b.sourceType === "ai_grounded"
+            ) && (
+              <div className="space-y-1.5 rounded-md border border-[#E4E7EC] bg-white p-3 text-xs text-[#374151]">
+                <p className="font-semibold text-[#111827]">
+                  Canais atuais (Gemini Grounding):{" "}
+                  {selectedFixture.broadcasts
+                    .map((b) =>
+                      b.status === "confirmed"
+                        ? `${b.channelName ?? b.platform} (${b.confidence ?? "-"})`
+                        : b.status
+                    )
+                    .join(", ")}
+                </p>
+                {selectedFixture.broadcasts[0]?.sourceUrls &&
+                  selectedFixture.broadcasts[0].sourceUrls.length > 0 && (
+                    <ul className="list-inside list-disc space-y-0.5 text-[11px] text-[#4B5563]">
+                      {selectedFixture.broadcasts[0].sourceUrls.map((src) => (
+                        <li key={src.url}>
+                          <a
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline hover:text-[#0F3D2E]"
+                          >
+                            {src.title}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+              </div>
+            )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-xs font-medium text-[#374151]">
@@ -499,98 +532,30 @@ export function AdminDashboard({
         </form>
       </section>
 
-      {/* Competições ativas e regras padrão */}
+      {/* Competições ativas */}
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-bold text-[#111827]">
-          Competições e regras padrão
+          Competições ativas
         </h2>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {competitions.map((comp) => (
             <div
               key={comp.id}
-              className="space-y-3 rounded-lg border border-[#E4E7EC] bg-white px-4 py-3 text-xs"
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E7EC] bg-white px-4 py-3 text-xs"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-[#111827]">{comp.name}</p>
-                  <p className="text-[#4B5563]">
-                    Padrão: {comp.defaultPlatform ?? "Sem padrão"}
-                    {comp.defaultChannelName
-                      ? ` (${comp.defaultChannelName})`
-                      : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => startEditCompetition(comp)}
-                    className="cursor-pointer rounded border border-[#D0D5DD] px-2.5 py-1 font-medium text-[#374151] hover:border-[#9CA3AF]"
-                  >
-                    Regra padrão
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleCompetition(comp)}
-                    disabled={busy}
-                    className={`cursor-pointer rounded px-3 py-1 font-semibold ${
-                      comp.isActive
-                        ? "bg-[#ECFDF5] text-[#065F46]"
-                        : "bg-[#F2F4F7] text-[#4B5563]"
-                    }`}
-                  >
-                    {comp.isActive ? "Ativa" : "Inativa"}
-                  </button>
-                </div>
-              </div>
-
-              {editingCompId === comp.id && (
-                <div className="grid gap-2 border-t border-[#E4E7EC] pt-3">
-                  <select
-                    value={compPlatform}
-                    onChange={(e) =>
-                      setCompPlatform(e.target.value as Plataforma | "")
-                    }
-                    className={INPUT_CLASS}
-                  >
-                    <option value="">Sem plataforma padrão</option>
-                    <option value="youtube">YouTube (gratuito)</option>
-                    <option value="disney_plus">
-                      Disney+ (requer assinatura)
-                    </option>
-                  </select>
-                  <input
-                    type="text"
-                    value={compChannel}
-                    onChange={(e) => setCompChannel(e.target.value)}
-                    placeholder="Canal padrão (ex.: CazéTV)"
-                    className={INPUT_CLASS}
-                  />
-                  <input
-                    type="url"
-                    value={compUrl}
-                    onChange={(e) => setCompUrl(e.target.value)}
-                    placeholder="URL oficial padrão"
-                    className={INPUT_CLASS}
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => saveCompetitionDefaults(comp.id)}
-                      disabled={busy}
-                      className="cursor-pointer rounded bg-[#0F3D2E] px-3 py-1.5 font-semibold text-white"
-                    >
-                      Salvar padrão
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingCompId("")}
-                      className="cursor-pointer rounded border border-[#D0D5DD] px-3 py-1.5 font-medium text-[#374151]"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
-              )}
+              <p className="font-semibold text-[#111827]">{comp.name}</p>
+              <button
+                type="button"
+                onClick={() => toggleCompetition(comp)}
+                disabled={busy}
+                className={`cursor-pointer rounded px-3 py-1 font-semibold ${
+                  comp.isActive
+                    ? "bg-[#ECFDF5] text-[#065F46]"
+                    : "bg-[#F2F4F7] text-[#4B5563]"
+                }`}
+              >
+                {comp.isActive ? "Ativa" : "Inativa"}
+              </button>
             </div>
           ))}
         </div>

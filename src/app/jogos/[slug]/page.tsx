@@ -4,17 +4,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
-import { BroadcastBadge } from "@/components/BroadcastBadge";
-import { OfficialWatchLink } from "@/components/OfficialWatchLink";
+import { BroadcastBadgeList } from "@/components/BroadcastBadge";
+import { LocalDateLabel, LocalTime } from "@/components/LocalDateTime";
 import { SingleMatchMarkControl } from "@/components/SingleMatchMarkControl";
 import { SiteShell } from "@/components/SiteShell";
 import { getMatchBySlug } from "@/lib/data/repository";
 import {
   buildSingleMatchJsonLd,
-  formatBrasiliaDateLabel,
   formatBrasiliaTime,
   getMatchStatusLabel,
-  getPrimaryBroadcast,
 } from "@/lib/domain/schedule";
 import { buildPublicMetadata, SITE_URL } from "@/lib/seo/metadata";
 
@@ -53,7 +51,6 @@ async function MatchDetailContent({
   if (!match) notFound();
 
   const jsonLd = buildSingleMatchJsonLd(match, SITE_URL);
-  const primaryBroadcast = getPrimaryBroadcast(match.broadcasts);
   const kickoffDate = new Date(match.effectiveKickoffAt);
 
   return (
@@ -94,11 +91,10 @@ async function MatchDetailContent({
           </h1>
 
           <p className="mt-3 text-sm capitalize text-white/90">
-            {formatBrasiliaDateLabel(kickoffDate)} às{" "}
+            <LocalDateLabel isoDate={match.effectiveKickoffAt} /> às{" "}
             <strong className="font-display text-lg font-bold text-white tabular-nums">
-              {formatBrasiliaTime(match.effectiveKickoffAt)}
-            </strong>{" "}
-            (horário de Brasília)
+              <LocalTime isoDate={match.effectiveKickoffAt} />
+            </strong>
             {match.venueName ? `, ${match.venueName}` : ""}
           </p>
         </header>
@@ -106,21 +102,10 @@ async function MatchDetailContent({
         <div className="space-y-6 p-6 sm:p-8">
           <section className="space-y-3 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] p-4">
             <h2 className="text-xs font-semibold text-[#374151]">
-              Onde assistir oficialmente no Brasil (YouTube aberto e Disney+)
+              Onde assistir oficialmente no Brasil
             </h2>
             <div className="flex flex-wrap items-center gap-3">
-              <BroadcastBadge broadcast={primaryBroadcast} />
-              {primaryBroadcast?.status === "confirmed" &&
-                primaryBroadcast.officialUrl && (
-                  <OfficialWatchLink
-                    href={primaryBroadcast.officialUrl}
-                    fixtureId={match.id}
-                    platform={primaryBroadcast.platform}
-                    placement="detail"
-                    label="Assistir no canal oficial"
-                    className="rounded-md bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14533E]"
-                  />
-                )}
+              <BroadcastBadgeList broadcasts={match.broadcasts} />
             </div>
           </section>
 

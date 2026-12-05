@@ -1,4 +1,19 @@
-export type Plataforma = "youtube" | "disney_plus";
+export type Plataforma =
+  | "youtube"
+  | "disney_plus"
+  | "tv_aberta"
+  | "tv_fechada"
+  | "ppv"
+  | "streaming_pago";
+
+export type FonteTransmissao = "manual" | "ai_grounded";
+
+export type ConfiancaTransmissao = "high" | "medium" | "low";
+
+export interface GroundingSource {
+  title: string;
+  url: string;
+}
 
 export type EstadoTransmissao =
   | "confirmed"
@@ -34,10 +49,14 @@ export interface Transmissao {
   status: EstadoTransmissao;
   platform: Plataforma | null;
   channelName: string | null;
-  officialUrl: string | null;
+  officialUrl?: string | null;
   regionCode: string;
   isManualOverride: boolean;
   verifiedAt: string | null;
+  sourceType?: FonteTransmissao | null;
+  confidence?: ConfiancaTransmissao | null;
+  sourceUrls?: GroundingSource[] | null;
+  lastCheckedAt?: string | null;
 }
 
 export interface Partida {

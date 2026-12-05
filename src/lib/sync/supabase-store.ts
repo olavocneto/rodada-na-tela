@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { CorrecaoManual, Plataforma, SituacaoPartida } from "../domain/types";
+import type { CorrecaoManual, SituacaoPartida } from "../domain/types";
 import type {
   ActiveCompetitionRule,
   ExistingFixtureSnapshot,
@@ -24,9 +24,7 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
     async getActiveCompetitionsByLeagueId() {
       const { data, error } = await supabase
         .from("competitions")
-        .select(
-          "id, api_football_league_id, default_platform, default_channel_name, default_official_url"
-        )
+        .select("id, api_football_league_id")
         .eq("is_active", true)
         .not("api_football_league_id", "is", null);
 
@@ -36,9 +34,6 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
       for (const row of data ?? []) {
         map.set(row.api_football_league_id as number, {
           id: row.id as string,
-          defaultPlatform: row.default_platform as Plataforma | null,
-          defaultChannelName: row.default_channel_name as string | null,
-          defaultOfficialUrl: row.default_official_url as string | null,
         });
       }
       return map;
@@ -157,27 +152,6 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
       return { fixtureId: upserted.id as string };
     },
 
-    async ensureDefaultBroadcast(fixtureId, rule) {
-      const { data: existing } = await supabase
-        .from("broadcasts")
-        .select("id")
-        .eq("fixture_id", fixtureId)
-        .eq("region_code", "BR")
-        .limit(1);
-
-      if (existing && existing.length > 0) return;
-
-      await supabase.from("broadcasts").insert({
-        fixture_id: fixtureId,
-        status: rule.defaultPlatform ? "confirmed" : "unconfirmed",
-        platform: rule.defaultPlatform,
-        channel_name: rule.defaultChannelName,
-        official_url: rule.defaultOfficialUrl,
-        region_code: "BR",
-        is_manual_override: false,
-      });
-    },
-
     async recordChangeEvents(fixtureId, events) {
       if (events.length === 0) return;
       await supabase.from("fixture_change_events").upsert(
@@ -213,6 +187,32 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
           finished_at: new Date().toISOString(),
         })
         .eq("id", runId);
+    },
+
+    async getLatestPayloadSnapshot(dateKey) {
+      const { data, error } = await supabase
+        .from("sync_payload_snapshots")
+        .select("payload")
+        .eq("date_key", dateKey)
+        .order("fetched_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error || !data) return null;
+      return data.payload as unknown as import("./api-football").ApiFootballRawFixture[];
+    },
+
+    async savePayloadSnapshot({ dateKey, requestUrl, payload }) {
+      const { error } = await supabase
+        .from("sync_payload_snapshots")
+        .insert({
+          date_key: dateKey,
+          request_url: requestUrl,
+          payload,
+          fetched_at: new Date().toISOString(),
+        });
+      if (error) {
+        console.warn("Failed to save sync payload snapshot:", error.message);
+      }
     },
   };
 }
