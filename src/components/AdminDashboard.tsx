@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { formatBrasiliaTime, getBrasiliaDateKey } from "@/lib/domain/schedule";
+import { LocalShortDate, LocalTime } from "./LocalDateTime";
 import type {
   EstadoTransmissao,
   Partida,
@@ -580,13 +581,20 @@ export function AdminDashboard({
           Histórico recente de sincronização
         </h2>
         <div className="divide-y divide-[#E4E7EC] rounded-lg border border-[#E4E7EC] bg-white">
-          {syncRuns.map((run) => (
+          {[...syncRuns]
+            .sort(
+              (a, b) =>
+                new Date(b.startedAt).getTime() -
+                new Date(a.startedAt).getTime()
+            )
+            .slice(0, 10)
+            .map((run) => (
             <div
               key={run.id}
               className="space-y-1 px-4 py-2.5 text-xs text-[#374151]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   <strong className="text-[#111827]">{run.jobName}</strong>
                   <span
                     className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
@@ -599,6 +607,13 @@ export function AdminDashboard({
                   >
                     {run.status}
                   </span>
+                  <time
+                    dateTime={run.startedAt}
+                    className="text-[11px] text-[#6B7280] tabular-nums"
+                  >
+                    <LocalShortDate isoDate={run.startedAt} />{" "}
+                    <LocalTime isoDate={run.startedAt} />
+                  </time>
                 </span>
                 <span className="text-[#4B5563] tabular-nums">
                   Requisições: {run.requestsUsed}, Partidas: {run.fixturesUpserted}
