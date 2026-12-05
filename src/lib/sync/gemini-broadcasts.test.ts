@@ -3,6 +3,7 @@ import {
   searchBroadcastsWithGemini,
   type GeminiBatchFixture,
   type GeminiClientLike,
+  type GeminiRawSnapshot,
 } from "./gemini-broadcasts";
 
 const SAMPLE_BATCH: GeminiBatchFixture[] = [
@@ -166,5 +167,40 @@ describe("searchBroadcastsWithGemini", () => {
       channels: [],
       sourceUrls: [],
     });
+  });
+
+  it("emits raw request and response snapshot for auditing", async () => {
+    const snapshots: GeminiRawSnapshot[] = [];
+    const mockClient: GeminiClientLike = {
+      models: {
+        generateContent: async () => ({
+          text: JSON.stringify({
+            matches: [
+              {
+                fixtureId: "fix-1",
+                outcome: "unconfirmed",
+                confidence: "low",
+                channels: [],
+              },
+            ],
+          }),
+          candidates: [{ groundingMetadata: { groundingChunks: [] } }],
+        }),
+      },
+    };
+
+    await searchBroadcastsWithGemini(SAMPLE_BATCH.slice(0, 1), {
+      client: mockClient,
+      model: "gemini-2.5-flash",
+      onSnapshot: (snap) => {
+        snapshots.push(snap);
+      },
+    });
+
+    expect(snapshots).toHaveLength(1);
+    expect(snapshots[0].model).toBe("gemini-2.5-flash");
+    expect(snapshots[0].fixtureIds).toEqual(["fix-1"]);
+    expect(snapshots[0].requestPayload.prompt).toContain("Flamengo x Palmeiras");
+    expect(snapshots[0].responsePayload?.text).toContain("unconfirmed");
   });
 });

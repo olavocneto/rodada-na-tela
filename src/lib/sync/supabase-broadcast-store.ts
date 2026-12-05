@@ -185,6 +185,22 @@ export function createSupabaseBroadcastSyncStore(): BroadcastSyncStoreAdapter {
         })
         .eq("id", runId);
     },
+
+    async saveGeminiSnapshot(snapshot) {
+      const { error } = await supabase
+        .from("gemini_broadcast_snapshots")
+        .insert({
+          sync_run_id: snapshot.syncRunId,
+          model: snapshot.model,
+          fixture_ids: snapshot.fixtureIds,
+          request_payload: snapshot.requestPayload,
+          response_payload: snapshot.responsePayload,
+          error_message: snapshot.errorMessage ?? null,
+        });
+      if (error) {
+        console.warn("Failed to save Gemini broadcast snapshot:", error.message);
+      }
+    },
   };
 }
 
@@ -211,8 +227,11 @@ export async function executeConfiguredBroadcastsSync(options?: {
     daysAhead,
     fixtureId: options?.fixtureId,
     force: options?.force,
-    searchBatch: (batch) =>
-      searchBroadcastsWithGemini(batch, { apiKey: geminiApiKey }),
+    searchBatch: (batch, context) =>
+      searchBroadcastsWithGemini(batch, {
+        apiKey: geminiApiKey,
+        onSnapshot: context?.onSnapshot,
+      }),
     store,
   });
 

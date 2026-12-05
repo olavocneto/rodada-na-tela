@@ -8,6 +8,7 @@ import type { EstadoTransmissao } from "../domain/types";
 import type {
   GeminiBatchFixture,
   GeminiFixtureBroadcastResult,
+  GeminiRawSnapshot,
 } from "./gemini-broadcasts";
 
 export interface BroadcastCandidateFixture {
@@ -47,6 +48,9 @@ export interface BroadcastSyncStoreAdapter {
       changesDetected: number;
       errorMessage?: string;
     }
+  ) => Promise<void>;
+  saveGeminiSnapshot?: (
+    snapshot: GeminiRawSnapshot & { syncRunId: string }
   ) => Promise<void>;
 }
 
@@ -117,7 +121,10 @@ export async function runBroadcastsSync(params: {
   force?: boolean;
   jobName?: string;
   searchBatch: (
-    batch: GeminiBatchFixture[]
+    batch: GeminiBatchFixture[],
+    context?: {
+      onSnapshot?: (snapshot: GeminiRawSnapshot) => Promise<void> | void;
+    }
   ) => Promise<GeminiFixtureBroadcastResult[]>;
   store: BroadcastSyncStoreAdapter;
 }) {
@@ -153,7 +160,15 @@ export async function runBroadcastsSync(params: {
     for (const batch of batches) {
       requestsUsed += 1;
       try {
-        const results = await params.searchBatch(batch);
+        const results = await params.searchBatch(batch, {
+          onSnapshot: params.store.saveGeminiSnapshot
+            ? (snapshot) =>
+                params.store.saveGeminiSnapshot!({
+                  syncRunId: runId,
+                  ...snapshot,
+                })
+            : undefined,
+        });
         for (const result of results) {
           const needsReview =
             (result.outcome === "confirmed" ||

@@ -28,6 +28,26 @@ export interface GeminiFixtureBroadcastResult {
   sourceUrls: GroundingSource[];
 }
 
+export interface GeminiRawSnapshot {
+  model: string;
+  fixtureIds: string[];
+  requestPayload: {
+    model: string;
+    prompt: string;
+    batch: GeminiBatchFixture[];
+    config: {
+      tools: Array<{ googleSearch: Record<string, never> }>;
+      responseMimeType: string;
+      temperature: number;
+    };
+  };
+  responsePayload: {
+    text: string | null;
+    candidates: unknown;
+  } | null;
+  errorMessage?: string;
+}
+
 export interface GeminiClientLike {
   models: {
     generateContent: (params: {
@@ -164,6 +184,7 @@ export async function searchBroadcastsWithGemini(
     client?: GeminiClientLike;
     apiKey?: string;
     model?: string;
+    onSnapshot?: (snapshot: GeminiRawSnapshot) => Promise<void> | void;
   }
 ): Promise<GeminiFixtureBroadcastResult[]> {
   if (batch.length === 0) return [];
@@ -179,20 +200,69 @@ export async function searchBroadcastsWithGemini(
 
   const model =
     options?.model ?? process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+  const prompt = buildPrompt(batch);
+  const config = {
+    tools: [{ googleSearch: {} }],
+    responseMimeType: "application/json",
+    temperature: 0.1,
+  };
+  const requestPayload = { model, prompt, batch, config };
+  const fixtureIds = batch.map((b) => b.fixtureId);
 
-  const response = await client.models.generateContent({
-    model,
-    contents: buildPrompt(batch),
-    config: {
-      tools: [{ googleSearch: {} }],
-      responseMimeType: "application/json",
-      temperature: 0.1,
-    },
-  });
+  let response: Awaited<ReturnType<GeminiClientLike["models"]["generateContent"]>>;
+  try {
+    response = await client.models.generateContent({
+      model,
+      contents: prompt,
+      config,
+    });
+  } catch (err) {
+    if (options?.onSnapshot) {
+      await options.onSnapshot({
+        model,
+        fixtureIds,
+        requestPayload,
+        responsePayload: null,
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+    }
+    throw err;
+  }
+
+  const rawText = response.text ?? "";
+  let rawItems: ReturnType<typeof parseRawMatchesJson>;
+  try {
+    rawItems = rawText ? parseRawMatchesJson(rawText) : [];
+  } catch (parseErr) {
+    if (options?.onSnapshot) {
+      await options.onSnapshot({
+        model,
+        fixtureIds,
+        requestPayload,
+        responsePayload: {
+          text: response.text ?? null,
+          candidates: response.candidates ?? null,
+        },
+        errorMessage:
+          parseErr instanceof Error ? parseErr.message : String(parseErr),
+      });
+    }
+    throw parseErr;
+  }
+
+  if (options?.onSnapshot) {
+    await options.onSnapshot({
+      model,
+      fixtureIds,
+      requestPayload,
+      responsePayload: {
+        text: response.text ?? null,
+        candidates: response.candidates ?? null,
+      },
+    });
+  }
 
   const sourceUrls = extractGroundingSources(response);
-  const rawText = response.text ?? "";
-  const rawItems = rawText ? parseRawMatchesJson(rawText) : [];
 
   const validIds = new Set(batch.map((b) => b.fixtureId));
   const byId = new Map<string, GeminiFixtureBroadcastResult>();
