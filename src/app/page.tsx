@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const schedule = await getCachedTodaySchedule();
   return buildPublicMetadata({
     title: `Jogos de Hoje (${schedule.dateLabelPtBr}) — Onde Assistir no YouTube e Disney+`,
-    description: `Confira ${schedule.matches.length} partidas de hoje em horário de Brasília, descubra onde assistir oficialmente no YouTube aberto (gratuito) ou Disney+ e monte sua maratona de futebol.`,
+    description: `Confira ${schedule.matches.length} partidas de hoje em horário de Brasília, descubra onde assistir oficialmente e monte sua maratona de futebol.`,
     canonicalPath: "/",
   });
 }
@@ -41,8 +41,7 @@ export default async function HomePage() {
           Jogos de Hoje
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
-          Descubra onde assistir às partidas de hoje no YouTube aberto ou
-          Disney+ e monte sua sequência em horário de Brasília.
+          Descubra onde assistir às partidas e monte sua sequência.
         </p>
       </div>
 

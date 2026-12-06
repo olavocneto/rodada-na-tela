@@ -9,13 +9,10 @@ import {
   formatDurationMinutes,
   type MarathonMode,
 } from "@/lib/domain/marathon";
-import {
-  formatBrasiliaShortDate,
-  formatBrasiliaTime,
-  getPrimaryBroadcast,
-} from "@/lib/domain/schedule";
+import { getPrimaryBroadcast } from "@/lib/domain/schedule";
 import type { Partida } from "@/lib/domain/types";
 import { BroadcastBadge } from "./BroadcastBadge";
+import { LocalShortDate, LocalTime } from "./LocalDateTime";
 import { MarkMatchButton } from "./MarkMatchButton";
 import { PushConsentBanner } from "./PushConsentBanner";
 
@@ -154,9 +151,11 @@ export function MarathonBoard({
                                         {suggestion.awayTeam.shortName}
                                       </p>
                                       <p className="text-[11px] text-[#4B5563] tabular-nums">
-                                        {formatBrasiliaTime(
-                                          suggestion.effectiveKickoffAt
-                                        )}{" "}
+                                        <LocalTime
+                                          isoDate={
+                                            suggestion.effectiveKickoffAt
+                                          }
+                                        />{" "}
                                         ({suggestion.competition.shortName})
                                       </p>
                                     </div>
@@ -187,8 +186,8 @@ export function MarathonBoard({
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
                       <span className="font-display text-base font-bold text-[#0F3D2E] tabular-nums">
-                        {formatBrasiliaShortDate(match.effectiveKickoffAt)}{" "}
-                        {formatBrasiliaTime(match.effectiveKickoffAt)}
+                        <LocalShortDate isoDate={match.effectiveKickoffAt} />{" "}
+                        <LocalTime isoDate={match.effectiveKickoffAt} />
                       </span>
                       <span className="text-[#9CA3AF]">/</span>
                       <Link

@@ -11,8 +11,8 @@ export function SingleMatchMarkControl({ fixtureId }: { fixtureId: string }) {
       isMarked={markedSet.has(fixtureId)}
       isSaving={Boolean(pendingIds[fixtureId])}
       onClick={() => toggleMarking(fixtureId)}
-      markedLabel="✓ Partida marcada"
-      unmarkedLabel="+ Marcar partida"
+      markedLabel="Partida marcada"
+      unmarkedLabel="Marcar partida"
       size="md"
     />
   );

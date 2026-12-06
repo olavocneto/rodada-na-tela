@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/admin/auth";
 import { invalidateScheduleCaches } from "@/lib/admin/cache";
 import { fetchApiFootballFixturesByDate } from "@/lib/sync/api-football";
-import { runFixturesSync } from "@/lib/sync/run-sync";
+import {
+  createCachedFixturesFetcher,
+  runFixturesSync,
+} from "@/lib/sync/run-sync";
 import { createSupabaseSyncStore } from "@/lib/sync/supabase-store";
 
 export async function POST() {
@@ -19,11 +22,19 @@ export async function POST() {
     );
   }
 
+  const daysAheadEnv = Number(process.env.API_FOOTBALL_DAYS_AHEAD);
+  const daysAhead =
+    Number.isFinite(daysAheadEnv) && daysAheadEnv > 0 ? daysAheadEnv : undefined;
+
   const store = createSupabaseSyncStore();
   const result = await runFixturesSync({
     jobName: "sync-fixtures-manual",
-    fetchFixturesByDate: (dateKey) =>
-      fetchApiFootballFixturesByDate(dateKey, apiKey),
+    daysAhead,
+    fetchFixturesByDate: createCachedFixturesFetcher({
+      fetchFromApi: (dateKey) => fetchApiFootballFixturesByDate(dateKey, apiKey),
+      store,
+      useCache: process.env.API_FOOTBALL_USE_SUPABASE_CACHE === "true",
+    }),
     store,
   });
 
