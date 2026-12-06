@@ -17,6 +17,7 @@ import {
   getTomorrowDateKey,
   getWeekendDateKeys,
   isMatchAvailableNow,
+  isMatchFinished,
   pickNextHighlightMatch,
   resolveFixtureWithOverrides,
 } from "./schedule";
@@ -243,5 +244,40 @@ describe("Date windows & schedule filters (#3)", () => {
       `https://rodadanatela.com.br/jogos/${match.slug}`
     );
     expect(jsonLd.broadcastOfEvent?.name).toBe("CazéTV");
+  });
+
+  it("treats matches as finished when status is finished or kickoff + 120 min elapsed, keeping postponed/cancelled", () => {
+    const matches = createSeedMatchesForDate("2026-12-04");
+    const firstMatch = matches[0]; // 13:30 BRT
+
+    const beforeFinish = new Date(brasiliaLocalToUtcIso("2026-12-04", "15:29"));
+    const atFinish = new Date(brasiliaLocalToUtcIso("2026-12-04", "15:30"));
+
+    expect(isMatchFinished(firstMatch, beforeFinish)).toBe(false);
+    expect(isMatchFinished(firstMatch, atFinish)).toBe(true);
+    expect(
+      isMatchFinished({ ...firstMatch, effectiveStatus: "finished" }, beforeFinish)
+    ).toBe(true);
+    expect(
+      isMatchFinished({ ...firstMatch, effectiveStatus: "postponed" }, atFinish)
+    ).toBe(false);
+    expect(
+      isMatchFinished({ ...firstMatch, effectiveStatus: "cancelled" }, atFinish)
+    ).toBe(false);
+  });
+
+  it("filters free-to-air matches (YouTube and TV Aberta) with freeOnly", () => {
+    const matches = createSeedMatchesForDate("2026-12-04");
+    const freeMatches = filterMatches(matches, { freeOnly: true });
+    expect(freeMatches.length).toBeGreaterThan(0);
+    expect(
+      freeMatches.every((m) =>
+        m.broadcasts.some(
+          (b) =>
+            b.status === "confirmed" &&
+            (b.platform === "youtube" || b.platform === "tv_aberta")
+        )
+      )
+    ).toBe(true);
   });
 });

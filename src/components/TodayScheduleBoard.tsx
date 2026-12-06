@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMarkings } from "@/hooks/useMarkings";
 import { trackClientEvent } from "@/lib/analytics/client";
 import {
   buildMarathonSequence,
   formatDurationMinutes,
 } from "@/lib/domain/marathon";
-import { LocalShortDate, LocalTime } from "@/components/LocalDateTime";
+import {
+  LocalShortDate,
+  LocalTime,
+  LocalTimezoneLabel,
+} from "@/components/LocalDateTime";
 import {
   buildTimelineSlots,
   filterMatches,
@@ -16,6 +20,8 @@ import {
   formatGapLabel,
   getBrasiliaDateKey,
   getMatchStatusLabel,
+  isMatchAvailableNow,
+  isMatchFinished,
 } from "@/lib/domain/schedule";
 import type { Partida, Plataforma } from "@/lib/domain/types";
 import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
@@ -30,7 +36,21 @@ interface TodayScheduleBoardProps {
   generatedAtIso: string;
   hidePlatformFilter?: boolean;
   hideCompetitionFilter?: boolean;
+  isHomePage?: boolean;
 }
+
+const PLATFORM_OPTIONS = [
+  { value: "youtube", label: "YouTube (gratuito)" },
+  { value: "tv_aberta", label: "TV Aberta (gratuito)" },
+  { value: "disney_plus", label: "Disney+" },
+  { value: "tv_fechada", label: "TV Fechada" },
+  { value: "ppv", label: "Premiere / PPV" },
+  { value: "streaming_pago", label: "Streaming" },
+] as const;
+
+const VALID_PLATFORMS = new Set<Plataforma>(
+  PLATFORM_OPTIONS.map((opt) => opt.value)
+);
 
 function FilterPill({
   active,
@@ -63,6 +83,7 @@ export function TodayScheduleBoard({
   generatedAtIso,
   hidePlatformFilter = false,
   hideCompetitionFilter = false,
+  isHomePage = false,
 }: TodayScheduleBoardProps) {
   const {
     markedIds,
@@ -75,14 +96,139 @@ export function TodayScheduleBoard({
   const [selectedCompetition, setSelectedCompetition] = useState<string>("");
   const [teamQuery, setTeamQuery] = useState<string>("");
   const [selectedPlatform, setSelectedPlatform] = useState<Plataforma | "">("");
+  const [onlyFree, setOnlyFree] = useState<boolean>(false);
   const [onlyAvailableNow, setOnlyAvailableNow] = useState<boolean>(false);
   const [onlyWeekend, setOnlyWeekend] = useState<boolean>(false);
   const [onlyMarathon, setOnlyMarathon] = useState<boolean>(false);
+  const [showFinished, setShowFinished] = useState<boolean>(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
-  const referenceDate = useMemo(
-    () => new Date(generatedAtIso),
-    [generatedAtIso]
+  const [nowMs, setNowMs] = useState<number>(() =>
+    new Date(generatedAtIso).getTime()
   );
+  const hasHydratedUrlRef = useRef(false);
+
+  useEffect(() => {
+    const immediate = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+    return () => {
+      window.clearTimeout(immediate);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const clube = params.get("clube");
+      const comp = params.get("comp");
+      const data = params.get("data");
+      const gratis = params.get("gratis") === "1";
+      const plat = params.get("plat") as Plataforma | null;
+      const agora = params.get("agora") === "1";
+      const maratona = params.get("maratona") === "1";
+      const fds = params.get("fds") === "1";
+
+      if (clube) setTeamQuery(clube);
+      if (comp) setSelectedCompetition(comp);
+      if (data) setSelectedDateKey(data);
+      if (gratis) {
+        setOnlyFree(true);
+        setSelectedPlatform("");
+      } else if (plat && VALID_PLATFORMS.has(plat)) {
+        setSelectedPlatform(plat);
+      }
+      if (agora) setOnlyAvailableNow(true);
+      if (maratona) setOnlyMarathon(true);
+      if (fds) setOnlyWeekend(true);
+
+      hasHydratedUrlRef.current = true;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!hasHydratedUrlRef.current) return;
+    const params = new URLSearchParams();
+    const trimmedQuery = teamQuery.trim();
+    if (trimmedQuery) params.set("clube", trimmedQuery);
+    if (selectedCompetition) params.set("comp", selectedCompetition);
+    if (selectedDateKey) params.set("data", selectedDateKey);
+    if (onlyFree) {
+      params.set("gratis", "1");
+    } else if (selectedPlatform) {
+      params.set("plat", selectedPlatform);
+    }
+    if (onlyAvailableNow) params.set("agora", "1");
+    if (onlyMarathon) params.set("maratona", "1");
+    if (onlyWeekend) params.set("fds", "1");
+
+    const query = params.toString();
+    const nextUrl = query
+      ? `${window.location.pathname}?${query}`
+      : window.location.pathname;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [
+    teamQuery,
+    selectedCompetition,
+    selectedDateKey,
+    onlyFree,
+    selectedPlatform,
+    onlyAvailableNow,
+    onlyMarathon,
+    onlyWeekend,
+  ]);
+
+  const referenceDate = useMemo(() => new Date(nowMs), [nowMs]);
+
+  const activeBaseMatches = useMemo(
+    () => matches.filter((m) => !isMatchFinished(m, referenceDate)),
+    [matches, referenceDate]
+  );
+
+  const availableNowCount = useMemo(
+    () =>
+      activeBaseMatches.filter((m) => isMatchAvailableNow(m, referenceDate))
+        .length,
+    [activeBaseMatches, referenceDate]
+  );
+
+  const freeCount = useMemo(
+    () =>
+      activeBaseMatches.filter((m) =>
+        m.broadcasts.some(
+          (b) =>
+            b.status === "confirmed" &&
+            (b.platform === "youtube" || b.platform === "tv_aberta")
+        )
+      ).length,
+    [activeBaseMatches]
+  );
+
+  const platformCounts = useMemo(() => {
+    const counts: Record<Plataforma, number> = {
+      youtube: 0,
+      tv_aberta: 0,
+      disney_plus: 0,
+      tv_fechada: 0,
+      ppv: 0,
+      streaming_pago: 0,
+    };
+    for (const m of activeBaseMatches) {
+      const seen = new Set<Plataforma>();
+      for (const b of m.broadcasts) {
+        if (b.status === "confirmed" && b.platform && !seen.has(b.platform)) {
+          seen.add(b.platform);
+          counts[b.platform] += 1;
+        }
+      }
+    }
+    return counts;
+  }, [activeBaseMatches]);
 
   const availableDates = useMemo(() => {
     const keys = new Set<string>();
@@ -102,14 +248,15 @@ export function TodayScheduleBoard({
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [matches]);
 
-  const filteredMatches = useMemo(() => {
+  const allFilteredMatches = useMemo(() => {
     const base = filterMatches(
       matches,
       {
         dateKey: selectedDateKey || undefined,
         competitionSlug: selectedCompetition || undefined,
         teamQuery: teamQuery || undefined,
-        platform: selectedPlatform || undefined,
+        freeOnly: onlyFree,
+        platform: onlyFree ? undefined : selectedPlatform || undefined,
         availableNow: onlyAvailableNow,
         weekendOnly: onlyWeekend,
       },
@@ -121,6 +268,7 @@ export function TodayScheduleBoard({
     selectedDateKey,
     selectedCompetition,
     teamQuery,
+    onlyFree,
     selectedPlatform,
     onlyAvailableNow,
     onlyWeekend,
@@ -129,9 +277,19 @@ export function TodayScheduleBoard({
     referenceDate,
   ]);
 
+  const activeFilteredMatches = useMemo(
+    () => allFilteredMatches.filter((m) => !isMatchFinished(m, referenceDate)),
+    [allFilteredMatches, referenceDate]
+  );
+
+  const finishedFilteredMatches = useMemo(
+    () => allFilteredMatches.filter((m) => isMatchFinished(m, referenceDate)),
+    [allFilteredMatches, referenceDate]
+  );
+
   const timelineSlots = useMemo(
-    () => buildTimelineSlots(filteredMatches),
-    [filteredMatches]
+    () => buildTimelineSlots(activeFilteredMatches),
+    [activeFilteredMatches]
   );
 
   const marathonPreview = useMemo(() => {
@@ -143,6 +301,7 @@ export function TodayScheduleBoard({
     selectedDateKey,
     selectedCompetition,
     teamQuery.trim(),
+    onlyFree,
     selectedPlatform,
     onlyAvailableNow,
     onlyWeekend,
@@ -155,6 +314,7 @@ export function TodayScheduleBoard({
     setSelectedDateKey("");
     setSelectedCompetition("");
     setTeamQuery("");
+    setOnlyFree(false);
     setSelectedPlatform("");
     setOnlyAvailableNow(false);
     setOnlyWeekend(false);
@@ -175,7 +335,7 @@ export function TodayScheduleBoard({
                 Grade de horários
               </h2>
               <p className="text-xs capitalize text-[#4B5563]">
-                {dateLabelPtBr} (horário de Brasília)
+                {dateLabelPtBr} (<LocalTimezoneLabel />)
               </p>
             </div>
 
@@ -303,7 +463,7 @@ export function TodayScheduleBoard({
                       properties: { filter: "available_now" },
                     });
                   }}
-                  label="Disponível agora"
+                  label={`Disponível agora (${availableNowCount})`}
                 />
                 <FilterPill
                   active={onlyMarathon}
@@ -329,20 +489,32 @@ export function TodayScheduleBoard({
                 )}
                 {!hidePlatformFilter && (
                   <>
-                    {(
-                      [
-                        { value: "youtube", label: "YouTube (gratuito)" },
-                        { value: "tv_aberta", label: "TV Aberta (gratuito)" },
-                        { value: "disney_plus", label: "Disney+" },
-                        { value: "tv_fechada", label: "TV Fechada" },
-                        { value: "ppv", label: "Premiere / PPV" },
-                        { value: "streaming_pago", label: "Streaming" },
-                      ] as const
+                    {(freeCount > 0 || onlyFree) && (
+                      <FilterPill
+                        active={onlyFree}
+                        onClick={() => {
+                          setOnlyFree((v) => !v);
+                          setSelectedPlatform("");
+                          trackClientEvent("filter_used", {
+                            properties: {
+                              filter: "platform",
+                              value: "free",
+                            },
+                          });
+                        }}
+                        label={`Grátis (${freeCount})`}
+                      />
+                    )}
+                    {PLATFORM_OPTIONS.filter(
+                      (opt) =>
+                        platformCounts[opt.value] > 0 ||
+                        selectedPlatform === opt.value
                     ).map((opt) => (
                       <FilterPill
                         key={opt.value}
-                        active={selectedPlatform === opt.value}
+                        active={!onlyFree && selectedPlatform === opt.value}
                         onClick={() => {
+                          setOnlyFree(false);
                           setSelectedPlatform((p) =>
                             p === opt.value ? "" : opt.value
                           );
@@ -353,7 +525,7 @@ export function TodayScheduleBoard({
                             },
                           });
                         }}
-                        label={opt.label}
+                        label={`${opt.label} (${platformCounts[opt.value]})`}
                       />
                     ))}
                   </>
@@ -382,24 +554,61 @@ export function TodayScheduleBoard({
           </section>
 
           {/* Grade vertical por horário em fundo branco com divisórias finas */}
-          <section aria-label="Lista de partidas">
+          <section aria-label="Lista de partidas" className="space-y-4">
             {timelineSlots.length === 0 ? (
-              <div className="rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-left">
-                <p className="text-sm font-medium text-[#111827]">
-                  {onlyMarathon
-                    ? "Você ainda não marcou nenhuma partida nesta agenda."
-                    : "Nenhuma partida encontrada para os filtros selecionados."}
-                </p>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="mt-3 cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:border-[#0F3D2E]"
-                  >
-                    Limpar filtros
-                  </button>
-                )}
-              </div>
+              !hasActiveFilters &&
+              matches.length > 0 &&
+              activeBaseMatches.length === 0 ? (
+                <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-left">
+                  <p className="text-sm font-medium text-[#111827]">
+                    {isHomePage
+                      ? "As partidas de hoje já terminaram."
+                      : "Todas as partidas desta agenda já foram encerradas."}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {isHomePage && (
+                      <Link
+                        href="/jogos-de-amanha"
+                        className="inline-flex items-center rounded-md bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#14533E]"
+                      >
+                        Ver jogos de amanhã
+                      </Link>
+                    )}
+                    {finishedFilteredMatches.length > 0 && !showFinished && (
+                      <button
+                        type="button"
+                        onClick={() => setShowFinished(true)}
+                        className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-medium text-[#4B5563] transition hover:border-[#9CA3AF] hover:text-[#111827]"
+                      >
+                        Ver {finishedFilteredMatches.length}{" "}
+                        {finishedFilteredMatches.length === 1
+                          ? "encerrada"
+                          : "encerradas"}{" "}
+                        {isHomePage ? "de hoje" : ""}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-left">
+                  <p className="text-sm font-medium text-[#111827]">
+                    {onlyMarathon
+                      ? "Você ainda não marcou nenhuma partida ativa nesta agenda."
+                      : "Nenhuma partida encontrada para os filtros selecionados."}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:border-[#0F3D2E]"
+                      >
+                        Limpar filtros
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
             ) : (
               <ol className="divide-y divide-[#E4E7EC] border-t border-b border-[#E4E7EC]">
                 {timelineSlots.map((slot) => (
@@ -484,6 +693,114 @@ export function TodayScheduleBoard({
                   </li>
                 ))}
               </ol>
+            )}
+
+            {/* Controle discreto e lista de partidas encerradas */}
+            {finishedFilteredMatches.length > 0 && !showFinished && (hasActiveFilters || timelineSlots.length > 0) && (
+              <div className="flex items-center justify-between pt-1">
+                {hasActiveFilters ? (
+                  <p className="text-xs text-[#4B5563]">
+                    {finishedFilteredMatches.length}{" "}
+                    {finishedFilteredMatches.length === 1
+                      ? "partida encerrada corresponde"
+                      : "partidas encerradas correspondem"}{" "}
+                    aos filtros —{" "}
+                    <button
+                      type="button"
+                      onClick={() => setShowFinished(true)}
+                      className="cursor-pointer font-semibold text-[#0F3D2E] underline underline-offset-4 hover:text-[#14533E]"
+                    >
+                      Mostrar
+                    </button>
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowFinished(true)}
+                    className="cursor-pointer rounded-md border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-medium text-[#4B5563] transition hover:border-[#D0D5DD] hover:text-[#111827]"
+                  >
+                    Ver {finishedFilteredMatches.length}{" "}
+                    {finishedFilteredMatches.length === 1
+                      ? "partida encerrada"
+                      : "partidas encerradas"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {showFinished && finishedFilteredMatches.length > 0 && (
+              <div className="space-y-3 border-t border-[#E4E7EC] pt-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
+                    Partidas encerradas ({finishedFilteredMatches.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowFinished(false)}
+                    className="cursor-pointer text-xs font-medium text-[#4B5563] underline underline-offset-4 hover:text-[#111827]"
+                  >
+                    Ocultar encerradas
+                  </button>
+                </div>
+
+                <ul className="space-y-2">
+                  {finishedFilteredMatches.map((match) => {
+                    const isMarked = markedSet.has(match.id);
+                    const isSaving = Boolean(pendingIds[match.id]);
+
+                    return (
+                      <li
+                        key={match.id}
+                        className="flex flex-col justify-between gap-3 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] px-3.5 py-3 opacity-80 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]">
+                            <span className="font-display font-bold text-[#4B5563] tabular-nums">
+                              {availableDates.length > 1 && (
+                                <>
+                                  <LocalShortDate
+                                    isoDate={match.effectiveKickoffAt}
+                                  />{" "}
+                                </>
+                              )}
+                              <LocalTime isoDate={match.effectiveKickoffAt} />
+                            </span>
+                            <span className="text-[#9CA3AF]">/</span>
+                            <Link
+                              href={`/competicoes/${match.competition.slug}`}
+                              className="font-medium hover:text-[#111827] hover:underline"
+                            >
+                              {match.competition.name}
+                            </Link>
+                            <span className="text-[#9CA3AF]">/</span>
+                            <span>{getMatchStatusLabel("finished")}</span>
+                          </div>
+
+                          <p className="text-sm font-semibold text-[#374151]">
+                            <Link
+                              href={`/jogos/${match.slug}`}
+                              className="hover:text-[#111827] hover:underline"
+                            >
+                              {match.homeTeam.name} x {match.awayTeam.name}
+                            </Link>
+                          </p>
+                        </div>
+
+                        {isMarked && (
+                          <div className="flex shrink-0 items-center">
+                            <MarkMatchButton
+                              isMarked={true}
+                              isSaving={isSaving}
+                              onClick={() => toggleMarking(match.id)}
+                              markedLabel="Desmarcar"
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
           </section>
         </div>

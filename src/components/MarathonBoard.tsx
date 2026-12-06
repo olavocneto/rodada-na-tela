@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMarkings } from "@/hooks/useMarkings";
 import {
   buildMarathonSequence,
@@ -9,7 +9,11 @@ import {
   formatDurationMinutes,
   type MarathonMode,
 } from "@/lib/domain/marathon";
-import { getPrimaryBroadcast } from "@/lib/domain/schedule";
+import {
+  getMatchStatusLabel,
+  getPrimaryBroadcast,
+  isMatchFinished,
+} from "@/lib/domain/schedule";
 import type { Partida } from "@/lib/domain/types";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { LocalShortDate, LocalTime } from "./LocalDateTime";
@@ -27,11 +31,22 @@ export function MarathonBoard({
 }: MarathonBoardProps) {
   const { markedSet, pendingIds, isLoaded, setMarking } = useMarkings();
   const [mode, setMode] = useState<MarathonMode>("all");
-
-  const referenceDate = useMemo(
-    () => new Date(generatedAtIso),
-    [generatedAtIso]
+  const [nowMs, setNowMs] = useState<number>(() =>
+    new Date(generatedAtIso).getTime()
   );
+
+  useEffect(() => {
+    const immediate = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+    return () => {
+      window.clearTimeout(immediate);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const referenceDate = useMemo(() => new Date(nowMs), [nowMs]);
 
   const markedMatches = useMemo(() => {
     const selected = upcomingMatches.filter((m) => markedSet.has(m.id));
@@ -113,6 +128,7 @@ export function MarathonBoard({
         <ol className="space-y-4">
           {sequence.map(({ match, transitionFromPrevious }) => {
             const primaryBroadcast = getPrimaryBroadcast(match.broadcasts);
+            const finished = isMatchFinished(match, referenceDate);
             return (
               <li key={match.id} className="space-y-3">
                 {transitionFromPrevious && (
@@ -182,10 +198,20 @@ export function MarathonBoard({
                   </div>
                 )}
 
-                <article className="flex flex-col justify-between gap-4 rounded-lg border border-[#E4E7EC] border-l-4 border-l-[#D97706] bg-white p-4 sm:flex-row sm:items-center sm:p-5">
+                <article
+                  className={`flex flex-col justify-between gap-4 rounded-lg border border-[#E4E7EC] border-l-4 p-4 sm:flex-row sm:items-center sm:p-5 ${
+                    finished
+                      ? "border-l-[#9CA3AF] bg-[#F9FAFB] opacity-80"
+                      : "border-l-[#D97706] bg-white"
+                  }`}
+                >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
-                      <span className="font-display text-base font-bold text-[#0F3D2E] tabular-nums">
+                      <span
+                        className={`font-display text-base font-bold tabular-nums ${
+                          finished ? "text-[#4B5563]" : "text-[#0F3D2E]"
+                        }`}
+                      >
                         <LocalShortDate isoDate={match.effectiveKickoffAt} />{" "}
                         <LocalTime isoDate={match.effectiveKickoffAt} />
                       </span>
@@ -196,6 +222,14 @@ export function MarathonBoard({
                       >
                         {match.competition.name}
                       </Link>
+                      {finished && (
+                        <>
+                          <span className="text-[#9CA3AF]">/</span>
+                          <span className="font-medium text-[#6B7280]">
+                            {getMatchStatusLabel("finished")}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <h2 className="text-lg font-bold text-[#111827] sm:text-xl">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  BRASILIA_TIMEZONE,
   formatBrasiliaDateLabel,
   formatBrasiliaShortDate,
   formatBrasiliaTime,
@@ -40,4 +41,11 @@ export function LocalDateLabel({ isoDate }: { isoDate: string }) {
       {mounted ? formatLocalDateLabel(date) : formatBrasiliaDateLabel(date)}
     </>
   );
+}
+
+export function LocalTimezoneLabel() {
+  const mounted = useIsMounted();
+  if (!mounted) return <>horário de Brasília</>;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return <>{tz === BRASILIA_TIMEZONE ? "horário de Brasília" : "seu horário local"}</>;
 }

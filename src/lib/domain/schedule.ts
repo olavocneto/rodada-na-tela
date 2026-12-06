@@ -144,8 +144,28 @@ export interface ScheduleFilterOptions {
   competitionSlug?: string;
   teamQuery?: string;
   platform?: Plataforma;
+  freeOnly?: boolean;
   availableNow?: boolean;
   weekendOnly?: boolean;
+}
+
+export const MATCH_FINISH_THRESHOLD_MINUTES = 120;
+
+/**
+ * Determines whether a match should be treated as finished on public schedules:
+ * explicitly 'finished' OR kickoff + 120 minutes has elapsed.
+ * Postponed and cancelled matches remain visible with their status notice.
+ */
+export function isMatchFinished(match: Partida, now: Date = new Date()): boolean {
+  if (match.effectiveStatus === "finished") return true;
+  if (
+    match.effectiveStatus === "postponed" ||
+    match.effectiveStatus === "cancelled"
+  ) {
+    return false;
+  }
+  const kickoffMs = new Date(match.effectiveKickoffAt).getTime();
+  return now.getTime() >= kickoffMs + MATCH_FINISH_THRESHOLD_MINUTES * 60_000;
 }
 
 export function isMatchVisibleOnPublicSchedule(match: Partida): boolean {
@@ -201,7 +221,14 @@ export function filterMatches(
       if (!haystack.includes(normalizedQuery)) return false;
     }
 
-    if (filters.platform) {
+    if (filters.freeOnly) {
+      const hasFreePlatform = match.broadcasts.some(
+        (b) =>
+          b.status === "confirmed" &&
+          (b.platform === "youtube" || b.platform === "tv_aberta")
+      );
+      if (!hasFreePlatform) return false;
+    } else if (filters.platform) {
       const hasPlatform = match.broadcasts.some(
         (b) => b.status === "confirmed" && b.platform === filters.platform
       );

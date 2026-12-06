@@ -49,6 +49,7 @@ export default async function HomePage() {
         matches={schedule.matches}
         dateLabelPtBr={schedule.dateLabelPtBr}
         generatedAtIso={schedule.generatedAtIso}
+        isHomePage
       />
     </SiteShell>
   );
