@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   BRASILIA_TIMEZONE,
   formatBrasiliaDateLabel,
@@ -11,12 +11,14 @@ import {
   formatLocalTime,
 } from "@/lib/domain/schedule";
 
+const emptySubscribe = () => () => {};
+
 function useIsMounted(): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  return mounted;
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 }
 
 export function LocalTime({ isoDate }: { isoDate: string }) {

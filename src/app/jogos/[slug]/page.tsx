@@ -51,7 +51,6 @@ async function MatchDetailContent({
   if (!match) notFound();
 
   const jsonLd = buildSingleMatchJsonLd(match, SITE_URL);
-  const kickoffDate = new Date(match.effectiveKickoffAt);
 
   return (
     <>
