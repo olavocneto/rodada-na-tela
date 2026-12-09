@@ -156,7 +156,10 @@ export const MATCH_FINISH_THRESHOLD_MINUTES = 120;
  * explicitly 'finished' OR kickoff + 120 minutes has elapsed.
  * Postponed and cancelled matches remain visible with their status notice.
  */
-export function isMatchFinished(match: Partida, now: Date = new Date()): boolean {
+export function isMatchFinished(
+  match: Pick<Partida, "effectiveStatus" | "effectiveKickoffAt">,
+  now: Date = new Date()
+): boolean {
   if (match.effectiveStatus === "finished") return true;
   if (
     match.effectiveStatus === "postponed" ||

@@ -259,4 +259,45 @@ describe("runFixturesSync orchestrator (#5)", () => {
     expect(result.fixturesUpserted).toBe(2);
     expect(syncRuns[0].status).toBe("succeeded");
   });
+
+  it("clears needsReview when an already-finished fixture is synced", async () => {
+    const upserted: Array<{ needsReview: boolean }> = [];
+    const store: SyncStoreAdapter = {
+      getActiveCompetitionsByLeagueId: async () =>
+        new Map([[71, { id: "comp-brasileirao-a" }]]),
+      getExistingFixtureByApiId: async () => ({
+        id: "fix-1",
+        syncedKickoffAt: "2026-12-04T22:00:00.000Z",
+        syncedStatus: "scheduled",
+        effectiveKickoffAt: "2026-12-04T22:30:00.000Z",
+        effectiveStatus: "scheduled",
+        needsReview: true,
+        activeOverrides: [],
+      }),
+      upsertFixture: async (input) => {
+        upserted.push({ needsReview: input.needsReview });
+        return { fixtureId: "fix-1" };
+      },
+      recordChangeEvents: async () => {},
+      startSyncRun: async () => "run-1",
+      finishSyncRun: async () => {},
+    };
+
+    await runFixturesSync({
+      now: new Date("2026-12-05T02:00:00.000Z"),
+      daysAhead: 1,
+      fetchFixturesByDate: async () => [
+        makeRawFixture({
+          fixture: {
+            id: 123456,
+            date: "2026-12-04T19:00:00-03:00",
+            status: { short: "FT" },
+          },
+        }),
+      ],
+      store,
+    });
+
+    expect(upserted[0].needsReview).toBe(false);
+  });
 });

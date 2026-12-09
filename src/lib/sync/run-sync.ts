@@ -1,4 +1,7 @@
-import { resolveFixtureWithOverrides } from "../domain/schedule";
+import {
+  isMatchFinished,
+  resolveFixtureWithOverrides,
+} from "../domain/schedule";
 import type { CorrecaoManual, SituacaoPartida } from "../domain/types";
 import {
   buildBatchDateWindow,
@@ -153,12 +156,22 @@ export async function runFixturesSync(params: {
               needsReview: false,
             };
 
+        const isFinished = isMatchFinished(
+          {
+            effectiveStatus: resolved.effectiveStatus,
+            effectiveKickoffAt: resolved.effectiveKickoffAt,
+          },
+          now
+        );
+
         const { fixtureId } = await params.store.upsertFixture({
           ...normalized,
           competitionId: rule.id,
           effectiveKickoffAt: resolved.effectiveKickoffAt,
           effectiveStatus: resolved.effectiveStatus,
-          needsReview: Boolean(existing?.needsReview) || resolved.needsReview,
+          needsReview: isFinished
+            ? false
+            : Boolean(existing?.needsReview) || resolved.needsReview,
           lastSyncedAt: now.toISOString(),
         });
         fixturesUpserted += 1;

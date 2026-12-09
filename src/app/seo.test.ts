@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPublicMetadata } from "@/lib/seo/metadata";
+import { buildPublicMetadata, resolveSiteUrl } from "@/lib/seo/metadata";
 import robots from "./robots";
 import sitemap from "./sitemap";
 
@@ -48,5 +48,37 @@ describe("SEO sitemap & robots (#3)", () => {
       locale: "pt_BR",
       siteName: "Rodada na Tela",
     });
+  });
+
+  it("resolves production and preview URLs without falling back to localhost on Vercel", () => {
+    expect(
+      resolveSiteUrl({
+        NODE_ENV: "production",
+        VERCEL_ENV: "production",
+        VERCEL_PROJECT_PRODUCTION_URL: "rodadanatela.com.br",
+        VERCEL_URL: "rodada-na-tela-abc123.vercel.app",
+      })
+    ).toBe("https://rodadanatela.com.br");
+
+    expect(
+      resolveSiteUrl({
+        NODE_ENV: "production",
+        VERCEL_ENV: "preview",
+        VERCEL_PROJECT_PRODUCTION_URL: "rodadanatela.com.br",
+        VERCEL_URL: "rodada-na-tela-preview.vercel.app",
+      })
+    ).toBe("https://rodada-na-tela-preview.vercel.app");
+
+    expect(
+      resolveSiteUrl({
+        NODE_ENV: "production",
+        NEXT_PUBLIC_SITE_URL: "https://custom.rodadanatela.com.br/",
+        VERCEL_PROJECT_PRODUCTION_URL: "rodadanatela.com.br",
+      })
+    ).toBe("https://custom.rodadanatela.com.br");
+
+    expect(resolveSiteUrl({ NODE_ENV: "development" })).toBe(
+      "http://localhost:3000"
+    );
   });
 });

@@ -1,146 +1,157 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import {
-  AdminDashboard,
-  type AdminCompetitionRow,
-  type AdminSyncRunRow,
-} from "@/components/AdminDashboard";
-import { AdminLoginForm } from "@/components/AdminLoginForm";
-import { SiteShell } from "@/components/SiteShell";
+import Link from "next/link";
+import { LocalShortDate, LocalTime } from "@/components/LocalDateTime";
 import { getAuthenticatedAdmin } from "@/lib/admin/auth";
+import { getPendingReviewCount } from "@/lib/admin/review";
 import { getUpcomingSchedule } from "@/lib/data/repository";
 
 export const metadata: Metadata = {
-  title: "Administração — Rodada na Tela",
-  robots: {
-    index: false,
-    follow: false,
-  },
+  title: "Visão Geral",
 };
 
-async function AdminGate() {
+export default async function AdminOverviewPage() {
   const admin = await getAuthenticatedAdmin();
+  if (!admin) return null;
 
-  if (!admin) {
-    return <AdminLoginForm />;
-  }
-
-  const [fixtures, reviewRes, compsRes, runsRes] = await Promise.all([
+  const [fixtures, pendingReview, compsRes, lastRunRes] = await Promise.all([
     getUpcomingSchedule(7, new Date(), { includeNoBrazilBroadcast: true }),
-    admin.supabase
-      .from("fixtures")
-      .select(
-        `
-        id,
-        slug,
-        synced_kickoff_at,
-        synced_status,
-        effective_kickoff_at,
-        effective_status,
-        home_team:teams!fixtures_home_team_id_fkey(name),
-        away_team:teams!fixtures_away_team_id_fkey(name),
-        broadcasts(status, platform, channel_name, source_type, confidence)
-      `
-      )
-      .eq("needs_review", true)
-      .order("effective_kickoff_at", { ascending: true }),
-    admin.supabase
-      .from("competitions")
-      .select("id, name, slug, is_active")
-      .order("display_order", { ascending: true }),
+    getPendingReviewCount(admin.supabase),
+    admin.supabase.from("competitions").select("id, is_active"),
     admin.supabase
       .from("sync_runs")
-      .select(
-        "id, job_name, status, requests_used, fixtures_upserted, changes_detected, error_message, started_at"
-      )
+      .select("job_name, status, started_at, fixtures_upserted")
       .order("started_at", { ascending: false })
-      .limit(10),
+      .limit(1)
+      .maybeSingle(),
   ]);
 
-  const reviewQueue = (reviewRes.data ?? []).map((r) => {
-    const rawBroadcasts =
-      (r.broadcasts as unknown as Array<{
-        status: string;
-        platform: string | null;
-        channel_name: string | null;
-        source_type: string | null;
-        confidence: string | null;
-      }> | null) ?? [];
-    const broadcastSummary = rawBroadcasts
-      .map((b) =>
-        b.status === "confirmed"
-          ? `${b.channel_name ?? b.platform} (${b.confidence ?? "-"})`
-          : `${b.status} (${b.confidence ?? "-"})`
-      )
-      .join(", ");
+  const totalFixtures = fixtures.length;
+  const unconfirmedFixtures = fixtures.filter(
+    (f) =>
+      f.broadcasts.length === 0 ||
+      f.broadcasts.every((b) => b.status === "unconfirmed")
+  ).length;
 
-    return {
-      id: r.id as string,
-      homeTeamName:
-        ((r.home_team as unknown as { name?: string } | null)?.name ?? "Mandante"),
-      awayTeamName:
-        ((r.away_team as unknown as { name?: string } | null)?.name ?? "Visitante"),
-      syncedKickoffAt: r.synced_kickoff_at as string,
-      syncedStatus: r.synced_status as string,
-      effectiveKickoffAt: r.effective_kickoff_at as string,
-      effectiveStatus: r.effective_status as string,
-      broadcastSummary: broadcastSummary || null,
-    };
-  });
+  const competitions = compsRes.data ?? [];
+  const activeCompetitions = competitions.filter((c) =>
+    Boolean(c.is_active)
+  ).length;
 
-  const competitions: AdminCompetitionRow[] = (compsRes.data ?? []).map(
-    (c) => ({
-      id: c.id as string,
-      name: c.name as string,
-      slug: c.slug as string,
-      isActive: Boolean(c.is_active),
-    })
-  );
-
-  const syncRuns: AdminSyncRunRow[] = (runsRes.data ?? []).map((r) => ({
-    id: r.id as string,
-    jobName: r.job_name as string,
-    status: r.status as string,
-    requestsUsed: r.requests_used as number,
-    fixturesUpserted: r.fixtures_upserted as number,
-    changesDetected: r.changes_detected as number,
-    errorMessage: r.error_message as string | null,
-    startedAt: r.started_at as string,
-  }));
+  const lastRun = lastRunRes.data as {
+    job_name: string;
+    status: string;
+    started_at: string;
+    fixtures_upserted: number;
+  } | null;
 
   return (
-    <AdminDashboard
-      adminEmail={admin.email}
-      fixtures={fixtures}
-      reviewQueue={reviewQueue}
-      competitions={competitions}
-      syncRuns={syncRuns}
-    />
-  );
-}
-
-export default function AdminPage() {
-  return (
-    <SiteShell>
-      <div className="mb-6">
-        <h1 className="font-display text-4xl font-extrabold tracking-tight text-[#111827]">
-          Área Administrativa
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#111827]">
+          Visão Geral
         </h1>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Curadoria de transmissões, correções manuais auditadas e revisão de
-          divergências.
+          Resumo operacional da curadoria de transmissões e sincronizações.
         </p>
       </div>
 
-      <Suspense
-        fallback={
-          <div className="py-12 text-sm text-[#4B5563]">
-            Verificando sessão administrativa...
-          </div>
-        }
-      >
-        <AdminGate />
-      </Suspense>
-    </SiteShell>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link
+          href="/admin/revisao"
+          className={`group rounded-lg border p-5 transition ${
+            pendingReview > 0
+              ? "border-[#F59E0B] bg-[#FFFBEB] hover:border-[#D97706]"
+              : "border-[#E4E7EC] bg-white hover:border-[#0F3D2E]"
+          }`}
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5563]">
+            Fila de revisão
+          </p>
+          <p className="mt-2 font-display text-3xl font-extrabold text-[#111827] tabular-nums">
+            {pendingReview}
+          </p>
+          <p className="mt-1 text-xs text-[#4B5563] group-hover:text-[#0F3D2E]">
+            {pendingReview > 0
+              ? "Divergências aguardando decisão →"
+              : "Nenhuma divergência pendente →"}
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/partidas"
+          className="group rounded-lg border border-[#E4E7EC] bg-white p-5 transition hover:border-[#0F3D2E]"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5563]">
+            Partidas (7 dias)
+          </p>
+          <p className="mt-2 font-display text-3xl font-extrabold text-[#111827] tabular-nums">
+            {totalFixtures}
+          </p>
+          <p className="mt-1 text-xs text-[#4B5563] group-hover:text-[#0F3D2E]">
+            {unconfirmedFixtures} sem canal confirmado →
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/competicoes"
+          className="group rounded-lg border border-[#E4E7EC] bg-white p-5 transition hover:border-[#0F3D2E]"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5563]">
+            Competições ativas
+          </p>
+          <p className="mt-2 font-display text-3xl font-extrabold text-[#111827] tabular-nums">
+            {activeCompetitions}
+            <span className="text-lg font-semibold text-[#6B7280]">
+              /{competitions.length}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-[#4B5563] group-hover:text-[#0F3D2E]">
+            Gerenciar ligas exibidas →
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/sincronizacao"
+          className="group rounded-lg border border-[#E4E7EC] bg-white p-5 transition hover:border-[#0F3D2E]"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#4B5563]">
+            Última sincronização
+          </p>
+          {lastRun ? (
+            <>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="truncate text-sm font-bold text-[#111827]">
+                  {lastRun.job_name}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                    lastRun.status === "failed"
+                      ? "bg-red-50 text-red-700"
+                      : lastRun.status === "succeeded"
+                        ? "bg-[#ECFDF5] text-[#065F46]"
+                        : "bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {lastRun.status}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[#4B5563] group-hover:text-[#0F3D2E]">
+                <LocalShortDate isoDate={lastRun.started_at} />{" "}
+                <LocalTime isoDate={lastRun.started_at} /> · Abrir jobs →
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm font-semibold text-[#111827]">
+                Nenhuma execução
+              </p>
+              <p className="mt-1 text-xs text-[#4B5563] group-hover:text-[#0F3D2E]">
+                Executar sincronização →
+              </p>
+            </>
+          )}
+        </Link>
+      </div>
+    </div>
   );
 }

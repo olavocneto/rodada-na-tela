@@ -645,13 +645,13 @@ export function TodayScheduleBoard({
                         return (
                           <article
                             key={match.id}
-                            className={`flex flex-col justify-between gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center ${
+                            className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 py-4 first:pt-0 last:pb-0 sm:gap-x-5 ${
                               isMarked
-                                ? "-mx-2 rounded-md border-l-2 border-[#D97706] bg-[#FFFBEB] px-3 py-3"
+                                ? "-mx-3 rounded-lg border-l-[3px] border-[#D97706] bg-[#FFFBEB] px-3 py-4"
                                 : ""
                             }`}
                           >
-                            <div className="min-w-0 space-y-1.5">
+                            <div className="col-span-2 min-w-0 sm:col-span-1">
                               <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
                                 <Link
                                   href={`/competicoes/${match.competition.slug}`}
@@ -665,21 +665,25 @@ export function TodayScheduleBoard({
                                 </span>
                               </div>
 
-                              <h3 className="text-base font-bold text-[#111827] sm:text-lg">
+                              <h3 className="mt-1 font-display text-[22px] font-extrabold leading-[1.15] tracking-tight text-[#0B1320] sm:text-2xl">
                                 <Link
                                   href={`/jogos/${match.slug}`}
                                   className="hover:text-[#0F3D2E] hover:underline"
                                 >
-                                  {match.homeTeam.name} x {match.awayTeam.name}
+                                  <span>{match.homeTeam.name}</span>
+                                  <span className="mx-1.5 font-sans text-sm font-medium text-[#9CA3AF]">
+                                    x
+                                  </span>
+                                  <span>{match.awayTeam.name}</span>
                                 </Link>
                               </h3>
-
-                              <div className="flex flex-wrap items-center gap-2">
-                                <BroadcastBadgeList broadcasts={match.broadcasts} />
-                              </div>
                             </div>
 
-                            <div className="flex shrink-0 items-center sm:items-end">
+                            <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                              <BroadcastBadgeList broadcasts={match.broadcasts} />
+                            </div>
+
+                            <div className="col-start-2 row-start-2 flex shrink-0 items-center justify-end sm:row-span-2 sm:row-start-1">
                               <MarkMatchButton
                                 isMarked={isMarked}
                                 isSaving={isSaving}

@@ -25,10 +25,11 @@ export function MarkMatchButton({
     colorClass = isMarked
       ? "bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]"
       : "bg-white text-[#0F3D2E] hover:bg-[#F2F4F7]";
+  } else if (isMarked) {
+    colorClass =
+      "border border-[#D97706] bg-[#FEF3C7] text-[#92400E] hover:bg-[#FDE68A]";
   } else {
-    colorClass = isMarked
-      ? "border border-[#D97706] bg-[#FEF3C7] text-[#92400E] hover:bg-[#FDE68A]"
-      : "bg-[#0F3D2E] text-white hover:bg-[#14533E]";
+    colorClass = "bg-[#0F3D2E] text-white hover:bg-[#14533E]";
   }
 
   return (
@@ -37,7 +38,7 @@ export function MarkMatchButton({
       onClick={onClick}
       disabled={isSaving}
       aria-pressed={isMarked}
-      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold transition disabled:opacity-60 ${paddingClass} ${colorClass}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F3D2E] disabled:opacity-60 ${paddingClass} ${colorClass}`}
     >
       {isMarked ? (
         <svg

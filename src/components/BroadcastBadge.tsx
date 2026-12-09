@@ -3,43 +3,31 @@ import type { Plataforma, Transmissao } from "@/lib/domain/types";
 
 const PLATFORM_STYLES: Record<
   Plataforma,
-  { border: string; bg: string; badgeBg: string; text: string }
+  { dot: string; iconText: string }
 > = {
   youtube: {
-    border: "border-[#FECACA]",
-    bg: "bg-[#FEF2F2]",
-    badgeBg: "bg-[#C81E1E]",
-    text: "text-[#991B1B]",
+    dot: "bg-[#DC2626]",
+    iconText: "text-[#DC2626]",
   },
   tv_aberta: {
-    border: "border-[#BBF7D0]",
-    bg: "bg-[#F0FDF4]",
-    badgeBg: "bg-[#15803D]",
-    text: "text-[#166534]",
+    dot: "bg-[#16A34A]",
+    iconText: "text-[#16A34A]",
   },
   disney_plus: {
-    border: "border-[#BFDBFE]",
-    bg: "bg-[#EFF6FF]",
-    badgeBg: "bg-[#0F3A7D]",
-    text: "text-[#1E3A8A]",
+    dot: "bg-[#1D4ED8]",
+    iconText: "text-[#1D4ED8]",
   },
   tv_fechada: {
-    border: "border-[#E5E7EB]",
-    bg: "bg-[#F9FAFB]",
-    badgeBg: "bg-[#374151]",
-    text: "text-[#1F2937]",
+    dot: "bg-[#475569]",
+    iconText: "text-[#475569]",
   },
   ppv: {
-    border: "border-[#FED7AA]",
-    bg: "bg-[#FFF7ED]",
-    badgeBg: "bg-[#C2410C]",
-    text: "text-[#9A3412]",
+    dot: "bg-[#EA580C]",
+    iconText: "text-[#EA580C]",
   },
   streaming_pago: {
-    border: "border-[#DDD6FE]",
-    bg: "bg-[#F5F3FF]",
-    badgeBg: "bg-[#5B21B6]",
-    text: "text-[#4C1D95]",
+    dot: "bg-[#7C3AED]",
+    iconText: "text-[#7C3AED]",
   },
 };
 
@@ -83,28 +71,58 @@ export function BroadcastBadge({
   const display = getPlatformDisplay(platform);
   const style = PLATFORM_STYLES[platform];
   const channelLabel = broadcast.channelName || display.name;
+  const showSecondaryLabel =
+    display.isFree ||
+    channelLabel.trim().toLowerCase() !== display.name.trim().toLowerCase();
 
   return (
     <span
-      className={`inline-flex items-center overflow-hidden rounded border ${style.border} ${style.bg} text-xs`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs leading-5 ${
+        onDark
+          ? "border-white/15 bg-white/10 text-white/90"
+          : "border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]"
+      }`}
     >
-      <span
-        className={`inline-flex items-center gap-1 ${style.badgeBg} px-2 py-0.5 font-semibold text-white`}
-      >
-        {platform === "youtube" && (
-          <svg
+      {platform === "youtube" ? (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className={`h-3 w-3 shrink-0 fill-current ${
+            onDark ? "text-red-400" : style.iconText
+          }`}
+        >
+          <path d="M5.5 4.2v7.6L12 8 5.5 4.2z" />
+        </svg>
+      ) : (
+        <span
+          aria-hidden="true"
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`}
+        />
+      )}
+      <span className="font-medium">{channelLabel}</span>
+      {showSecondaryLabel && (
+        <>
+          <span
             aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="h-3 w-3 fill-current"
+            className={onDark ? "text-white/30" : "text-[#CBD5E1]"}
           >
-            <path d="M5.5 4.2v7.6L12 8 5.5 4.2z" />
-          </svg>
-        )}
-        {channelLabel}
-      </span>
-      <span className={`px-2 py-0.5 font-medium ${style.text}`}>
-        {display.isFree ? "Gratuito" : display.name}
-      </span>
+            |
+          </span>
+          <span
+            className={`text-[11px] font-medium ${
+              display.isFree
+                ? onDark
+                  ? "text-emerald-300"
+                  : "text-[#15803D]"
+                : onDark
+                  ? "text-white/70"
+                  : "text-[#64748B]"
+            }`}
+          >
+            {display.isFree ? "Gratuito" : display.name}
+          </span>
+        </>
+      )}
     </span>
   );
 }

@@ -17,6 +17,7 @@ import {
 import type { Partida } from "@/lib/domain/types";
 import { BroadcastBadge } from "./BroadcastBadge";
 import { LocalShortDate, LocalTime } from "./LocalDateTime";
+import { MarathonStoryModal } from "./MarathonStoryModal";
 import { MarkMatchButton } from "./MarkMatchButton";
 import { PushConsentBanner } from "./PushConsentBanner";
 
@@ -31,6 +32,7 @@ export function MarathonBoard({
 }: MarathonBoardProps) {
   const { markedSet, pendingIds, isLoaded, setMarking } = useMarkings();
   const [mode, setMode] = useState<MarathonMode>("all");
+  const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() =>
     new Date(generatedAtIso).getTime()
   );
@@ -94,12 +96,36 @@ export function MarathonBoard({
           })}
         </div>
 
-        <p className="text-xs font-medium text-[#4B5563] tabular-nums">
-          {sequence.length}{" "}
-          {sequence.length === 1
-            ? "partida na sequência"
-            : "partidas na sequência"}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs font-medium text-[#4B5563] tabular-nums">
+            {sequence.length}{" "}
+            {sequence.length === 1
+              ? "partida na sequência"
+              : "partidas na sequência"}
+          </p>
+
+          {isLoaded && sequence.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsStoryModalOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#14533E]"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="h-3.5 w-3.5 fill-none stroke-current"
+                strokeWidth="1.6"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M11 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-6 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm6 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6.7 8.5l2.6 1.5m0-4-2.6 1.5"
+                />
+              </svg>
+              Compartilhar
+            </button>
+          )}
+        </div>
       </div>
 
       {!isLoaded ? (
@@ -199,13 +225,13 @@ export function MarathonBoard({
                 )}
 
                 <article
-                  className={`flex flex-col justify-between gap-4 rounded-lg border border-[#E4E7EC] border-l-4 p-4 sm:flex-row sm:items-center sm:p-5 ${
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-lg border border-[#E4E7EC] border-l-4 p-4 sm:gap-x-5 sm:p-5 ${
                     finished
                       ? "border-l-[#9CA3AF] bg-[#F9FAFB] opacity-80"
                       : "border-l-[#D97706] bg-white"
                   }`}
                 >
-                  <div className="space-y-1.5">
+                  <div className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
                       <span
                         className={`font-display text-base font-bold tabular-nums ${
@@ -232,19 +258,25 @@ export function MarathonBoard({
                       )}
                     </div>
 
-                    <h2 className="text-lg font-bold text-[#111827] sm:text-xl">
+                    <h2 className="font-display text-[22px] font-extrabold leading-[1.15] tracking-tight text-[#0B1320] sm:text-2xl">
                       <Link
                         href={`/jogos/${match.slug}`}
                         className="hover:text-[#0F3D2E] hover:underline"
                       >
-                        {match.homeTeam.name} x {match.awayTeam.name}
+                        <span>{match.homeTeam.name}</span>
+                        <span className="mx-1.5 font-sans text-sm font-medium text-[#9CA3AF]">
+                          x
+                        </span>
+                        <span>{match.awayTeam.name}</span>
                       </Link>
                     </h2>
+                  </div>
 
+                  <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-1.5">
                     <BroadcastBadge broadcast={primaryBroadcast} />
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="col-start-2 row-start-2 flex shrink-0 items-center justify-end sm:row-span-2 sm:row-start-1">
                     <MarkMatchButton
                       isMarked={true}
                       isSaving={Boolean(pendingIds[match.id])}
@@ -257,6 +289,14 @@ export function MarathonBoard({
             );
           })}
         </ol>
+      )}
+
+      {isStoryModalOpen && (
+        <MarathonStoryModal
+          onClose={() => setIsStoryModalOpen(false)}
+          sequence={sequence}
+          mode={mode}
+        />
       )}
     </div>
   );
