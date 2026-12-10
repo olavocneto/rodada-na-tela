@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "db:migrate": "npx --yes supabase db push --remote"
+    "db:migrate": "npx --yes supabase db push --remote",
+    "functions:deploy": "npx --yes supabase functions deploy",
+    "deploy": "npm run db:migrate && npm run functions:deploy"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

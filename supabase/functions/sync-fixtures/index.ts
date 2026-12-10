@@ -83,8 +83,12 @@ Deno.serve(async (req) => {
       (comps ?? []).map((c) => [c.api_football_league_id, c])
     );
 
+    const daysAheadEnv = Number(Deno.env.get("API_FOOTBALL_DAYS_AHEAD"));
+    const daysAhead =
+      Number.isFinite(daysAheadEnv) && daysAheadEnv > 0 ? daysAheadEnv : 7;
+
     const startKey = getBrasiliaDateKey(new Date());
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < daysAhead; i++) {
       const dateKey = addDays(startKey, i);
       const res = await fetch(
         `https://v3.football.api-sports.io/fixtures?date=${dateKey}&timezone=America/Sao_Paulo`,
@@ -98,7 +102,14 @@ Deno.serve(async (req) => {
         !Array.isArray(payload.errors) &&
         Object.keys(payload.errors).length > 0
       ) {
-        throw new Error(`API-Football error: ${JSON.stringify(payload.errors)}`);
+        const errorStr = JSON.stringify(payload.errors);
+        if (
+          i > 0 &&
+          errorStr.includes("Free plans do not have access to this date")
+        ) {
+          break;
+        }
+        throw new Error(`API-Football error: ${errorStr}`);
       }
 
       for (const raw of payload.response ?? []) {

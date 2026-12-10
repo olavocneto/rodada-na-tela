@@ -17,7 +17,9 @@ VALUES
   ('serie-a-italia', 'Serie A Italiana', 'Serie A', 'Italy', 135, 'disney_plus', 'ESPN / Disney+', 9),
   ('bundesliga', 'Bundesliga', 'Bundesliga', 'Germany', 78, 'youtube', 'CazéTV / Canal GOAT', 11),
   ('ligue-1', 'Ligue 1', 'Ligue 1', 'France', 61, 'youtube', 'CazéTV', 12),
-  ('uefa-champions-league', 'UEFA Champions League', 'Champions League', 'Europe', 2, NULL, NULL, 6)
+  ('uefa-champions-league', 'UEFA Champions League', 'Champions League', 'Europe', 2, NULL, NULL, 6),
+  ('uefa-europa-league', 'UEFA Europa League', 'Liga Europa', 'Europe', 3, NULL, NULL, 13),
+  ('uefa-conference-league', 'UEFA Conference League', 'Liga Conferência', 'Europe', 848, NULL, NULL, 14)
 ON CONFLICT (slug) DO NOTHING;
 
 -- Seed sample teams, today's fixtures (in America/Sao_Paulo), and broadcasts
