@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createSeedMatchesForDate } from "@/lib/data/seed-fixtures";
 import {
   brasiliaLocalToUtcIso,
+  buildBreadcrumbJsonLd,
   buildSingleMatchJsonLd,
   buildSportsEventJsonLd,
   buildTimelineSlots,
+  buildWebSiteJsonLd,
   filterMatches,
+  formatBrasiliaIso,
   formatBrasiliaTime,
   formatLocalDateLabel,
   formatLocalShortDate,
@@ -13,6 +16,8 @@ import {
   getBrasiliaDateKey,
   getBrasiliaDayUtcBounds,
   getBroadcastStateLabel,
+  getEffectiveMatchStatus,
+  getLatestDataTimestampIso,
   getPlatformDisplay,
   getTomorrowDateKey,
   getWeekendDateKeys,
@@ -234,16 +239,53 @@ describe("Date windows & schedule filters (#3)", () => {
     expect(availableNow[0].homeTeam.name).toBe("Arsenal");
   });
 
-  it("builds SportsEvent JSON-LD for an individual match page", () => {
+  it("builds SportsEvent JSON-LD with -03:00 offset for an individual match page", () => {
     const match = createSeedMatchesForDate("2026-12-04")[1];
     const jsonLd = buildSingleMatchJsonLd(match, "https://rodadanatela.com.br");
 
     expect(jsonLd["@type"]).toBe("SportsEvent");
     expect(jsonLd.name).toBe("Bayern de Munique x Borussia Dortmund");
+    expect(jsonLd.startDate).toMatch(/-03:00$/);
+    expect(jsonLd.endDate).toMatch(/-03:00$/);
+    expect(jsonLd.homeTeam.name).toBe("Bayern de Munique");
+    expect(jsonLd.awayTeam.name).toBe("Borussia Dortmund");
     expect(jsonLd.url).toBe(
       `https://rodadanatela.com.br/jogos/${match.slug}`
     );
     expect(jsonLd.broadcastOfEvent?.name).toBe("CazéTV");
+  });
+
+  it("keeps America/Sao_Paulo calendar date between 21:00 and 23:59 BRT (after UTC midnight)", () => {
+    const lateNightBrt = new Date("2026-12-11T01:30:00.000Z"); // 22:30 BRT on Dec 10
+    expect(getBrasiliaDateKey(lateNightBrt)).toBe("2026-12-10");
+    expect(formatBrasiliaIso("2026-12-11T01:30:00.000Z")).toBe(
+      "2026-12-10T22:30:00-03:00"
+    );
+  });
+
+  it("builds WebSite and BreadcrumbList JSON-LD and resolves latest data timestamp", () => {
+    const website = buildWebSiteJsonLd("https://rodadanatela.com.br");
+    expect(website["@type"]).toBe("WebSite");
+    expect(website.url).toBe("https://rodadanatela.com.br/");
+
+    const breadcrumb = buildBreadcrumbJsonLd(
+      [
+        { name: "Início", path: "/" },
+        { name: "Flamengo", path: "/times/flamengo" },
+      ],
+      "https://rodadanatela.com.br"
+    );
+    expect(breadcrumb["@type"]).toBe("BreadcrumbList");
+    expect(breadcrumb.itemListElement).toHaveLength(2);
+
+    const matches = createSeedMatchesForDate("2026-12-04");
+    matches[0].lastSyncedAt = "2026-12-04T14:00:00.000Z";
+    expect(
+      getLatestDataTimestampIso(matches, "2026-12-04T10:00:00.000Z")
+    ).toBe("2026-12-04T14:00:00.000Z");
+
+    const afterFinish = new Date(brasiliaLocalToUtcIso("2026-12-04", "16:00"));
+    expect(getEffectiveMatchStatus(matches[0], afterFinish)).toBe("finished");
   });
 
   it("treats matches as finished when status is finished or kickoff + 120 min elapsed, keeping postponed/cancelled", () => {

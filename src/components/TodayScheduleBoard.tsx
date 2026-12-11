@@ -17,16 +17,18 @@ import {
   buildTimelineSlots,
   filterMatches,
   formatBrasiliaDateLabel,
+  formatBrasiliaTime,
   formatGapLabel,
   getBrasiliaDateKey,
+  getEffectiveMatchStatus,
   getMatchStatusLabel,
   isMatchAvailableNow,
   isMatchFinished,
 } from "@/lib/domain/schedule";
 import type { Partida, Plataforma } from "@/lib/domain/types";
-import { AdSlotPlaceholder } from "./AdSlotPlaceholder";
 import { AnalyticsTracker } from "./AnalyticsTracker";
 import { BroadcastBadgeList } from "./BroadcastBadge";
+import { MarathonStoryModal } from "./MarathonStoryModal";
 import { MarkMatchButton } from "./MarkMatchButton";
 import { PushConsentBanner } from "./PushConsentBanner";
 
@@ -34,10 +36,13 @@ interface TodayScheduleBoardProps {
   matches: Partida[];
   dateLabelPtBr: string;
   generatedAtIso: string;
+  lastUpdatedIso?: string;
   hidePlatformFilter?: boolean;
   hideCompetitionFilter?: boolean;
   isHomePage?: boolean;
 }
+
+type QuickViewMode = "all" | "free" | "now" | "marathon" | "weekend";
 
 const PLATFORM_OPTIONS = [
   { value: "youtube", label: "YouTube (gratuito)" },
@@ -52,35 +57,11 @@ const VALID_PLATFORMS = new Set<Plataforma>(
   PLATFORM_OPTIONS.map((opt) => opt.value)
 );
 
-function FilterPill({
-  active,
-  onClick,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
-        active
-          ? "bg-[#0F3D2E] text-white"
-          : "border border-[#D0D5DD] bg-white text-[#374151] hover:border-[#9CA3AF] hover:text-[#111827]"
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
-
 export function TodayScheduleBoard({
   matches,
   dateLabelPtBr,
   generatedAtIso,
+  lastUpdatedIso,
   hidePlatformFilter = false,
   hideCompetitionFilter = false,
   isHomePage = false,
@@ -102,6 +83,7 @@ export function TodayScheduleBoard({
   const [onlyMarathon, setOnlyMarathon] = useState<boolean>(false);
   const [showFinished, setShowFinished] = useState<boolean>(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
+  const [isStoryModalOpen, setIsStoryModalOpen] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() =>
     new Date(generatedAtIso).getTime()
   );
@@ -297,6 +279,37 @@ export function TodayScheduleBoard({
     return buildMarathonSequence(marked, matches);
   }, [matches, markedSet]);
 
+  const activeQuickView: QuickViewMode = onlyMarathon
+    ? "marathon"
+    : onlyAvailableNow
+      ? "now"
+      : onlyFree
+        ? "free"
+        : onlyWeekend
+          ? "weekend"
+          : "all";
+
+  function selectQuickView(mode: QuickViewMode) {
+    setOnlyFree(mode === "free");
+    setOnlyAvailableNow(mode === "now");
+    setOnlyMarathon(mode === "marathon");
+    setOnlyWeekend(mode === "weekend");
+    if (mode === "free") {
+      setSelectedPlatform("");
+    }
+    if (mode !== "all") {
+      trackClientEvent("filter_used", {
+        properties: { filter: mode },
+      });
+    }
+  }
+
+  const extraSelectCount = [
+    selectedDateKey,
+    selectedCompetition,
+    selectedPlatform,
+  ].filter(Boolean).length;
+
   const activeFilterCount = [
     selectedDateKey,
     selectedCompetition,
@@ -321,87 +334,158 @@ export function TodayScheduleBoard({
     setOnlyMarathon(false);
   }
 
+  const quickTabs: { id: QuickViewMode; label: string; count?: number }[] = [
+    { id: "all", label: "Todos", count: activeBaseMatches.length },
+    ...(!hidePlatformFilter && (freeCount > 0 || onlyFree)
+      ? [{ id: "free" as const, label: "Grátis", count: freeCount }]
+      : []),
+    ...(availableNowCount > 0 || onlyAvailableNow
+      ? [{ id: "now" as const, label: "Agora", count: availableNowCount }]
+      : []),
+    ...(availableDates.length > 1
+      ? [{ id: "weekend" as const, label: "Fim de semana" }]
+      : []),
+    { id: "marathon", label: "Maratona", count: markedIds.length },
+  ];
+
+  const availablePlatforms = PLATFORM_OPTIONS.filter(
+    (opt) =>
+      platformCounts[opt.value] > 0 || selectedPlatform === opt.value
+  );
+
   return (
-    <div className="space-y-8 pb-16 lg:pb-0">
+    <div className="space-y-6 pb-20 lg:pb-0">
       <AnalyticsTracker pageType="schedule" />
 
-      {/* Grade principal (68%) + Painel lateral vivo da Maratona (32%) */}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="space-y-6">
-          {/* Barra de filtros */}
-          <section aria-label="Filtros da agenda" className="space-y-2.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#111827]">
-                Grade de horários
-              </h2>
-              <p className="text-xs capitalize text-[#4B5563]">
-                {dateLabelPtBr} (<LocalTimezoneLabel />)
-              </p>
-            </div>
-
-            {/* Linha compacta no mobile: busca + botão Filtros */}
-            <div className="flex items-center gap-2 sm:hidden">
-              <input
-                type="search"
-                value={teamQuery}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setTeamQuery(val);
-                  if (val.trim().length === 2) {
-                    trackClientEvent("filter_used", {
-                      properties: { filter: "club_search" },
-                    });
-                  }
-                }}
-                placeholder="Buscar clube..."
-                aria-label="Filtrar por clube"
-                className="min-w-0 flex-1 rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#0F3D2E] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setMobileFiltersOpen((v) => !v)}
-                aria-expanded={mobileFiltersOpen}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition ${
-                  mobileFiltersOpen || activeFilterCount > 0
-                    ? "border-[#0F3D2E] bg-[#0F3D2E] text-white"
-                    : "border-[#D0D5DD] bg-white text-[#111827]"
-                }`}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        {/* Coluna principal da grade */}
+        <div className="min-w-0 space-y-5">
+          {/* Controles unificados: abas segmentadas + busca e seletores */}
+          <section aria-label="Filtros da agenda" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Controle segmentado conectado (sem parede de botões) */}
+              <div
+                role="tablist"
+                aria-label="Visualização rápida da agenda"
+                className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-hairline bg-subtle p-1"
               >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  className="h-3.5 w-3.5 fill-current"
-                >
-                  <path d="M2 3.5h12v1.5H2V3.5zm2 3.75h8v1.5H4v-1.5zm2 3.75h4v1.5H6V11z" />
-                </svg>
-                <span>
-                  Filtros
-                  {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-                </span>
-              </button>
+                {quickTabs.map((tab) => {
+                  const active = activeQuickView === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => selectQuickView(tab.id)}
+                      className={`shrink-0 cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 ${
+                        active
+                          ? "bg-surface text-pitch shadow-xs"
+                          : "text-muted hover:text-ink"
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      {typeof tab.count === "number" && (
+                        <span
+                          className={`ml-1.5 tabular-nums ${
+                            active ? "text-pitch" : "text-muted"
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col items-start gap-0.5 sm:items-end">
+                <p className="text-sm text-muted first-letter:uppercase">
+                  {dateLabelPtBr} (<LocalTimezoneLabel />)
+                </p>
+                <p className="text-xs text-muted tabular-nums">
+                  Atualizado às {formatBrasiliaTime(lastUpdatedIso ?? generatedAtIso)}{" "}
+                  (horário de Brasília)
+                </p>
+              </div>
             </div>
 
-            {/* Filtros completos: sempre visíveis em >= sm, expansíveis no mobile */}
-            <div
-              className={`${mobileFiltersOpen ? "block" : "hidden"} space-y-2.5 sm:block`}
-            >
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <input
-                  type="search"
-                  value={teamQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setTeamQuery(val);
-                    if (val.trim().length === 2) {
+            {/* Busca + Seletores */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="flex items-center gap-2 sm:min-w-[220px] sm:flex-1">
+                <div className="relative min-w-0 flex-1">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 fill-none stroke-muted"
+                    strokeWidth="1.6"
+                  >
+                    <circle cx="7" cy="7" r="4.5" />
+                    <path strokeLinecap="round" d="m10.5 10.5 3 3" />
+                  </svg>
+                  <input
+                    type="search"
+                    value={teamQuery}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTeamQuery(val);
+                      if (val.trim().length === 2) {
+                        trackClientEvent("filter_used", {
+                          properties: { filter: "club_search" },
+                        });
+                      }
+                    }}
+                    placeholder="Buscar clube (ex.: Flamengo)"
+                    aria-label="Filtrar por clube"
+                    className="w-full rounded-md border border-hairline bg-surface py-2 pr-3 pl-9 text-sm text-ink placeholder:text-muted focus:border-pitch focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  aria-expanded={mobileFiltersOpen}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-colors duration-150 sm:hidden ${
+                    mobileFiltersOpen || extraSelectCount > 0
+                      ? "border-pitch bg-pitch text-on-pitch"
+                      : "border-hairline bg-surface text-ink"
+                  }`}
+                >
+                  <span>
+                    Filtros
+                    {extraSelectCount > 0 ? ` (${extraSelectCount})` : ""}
+                  </span>
+                </button>
+              </div>
+
+              <div
+                className={`${mobileFiltersOpen ? "grid" : "hidden"} gap-2.5 sm:flex sm:flex-wrap sm:items-center`}
+              >
+                {!hidePlatformFilter && availablePlatforms.length > 0 && (
+                  <select
+                    value={onlyFree ? "" : selectedPlatform}
+                    onChange={(e) => {
+                      const val = e.target.value as Plataforma | "";
+                      setOnlyFree(false);
+                      setSelectedPlatform(val);
                       trackClientEvent("filter_used", {
-                        properties: { filter: "club_search" },
+                        properties: {
+                          filter: "platform",
+                          value: val || "all",
+                        },
                       });
-                    }
-                  }}
-                  placeholder="Buscar clube (ex.: Flamengo)"
-                  aria-label="Filtrar por clube"
-                  className="hidden rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#0F3D2E] focus:outline-none sm:block"
-                />
+                    }}
+                    aria-label="Filtrar por plataforma"
+                    className="rounded-md border border-hairline bg-surface py-2 pr-8 pl-3 text-sm text-ink focus:border-pitch focus:outline-none"
+                  >
+                    <option value="">Todas as plataformas</option>
+                    {availablePlatforms.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label} ({platformCounts[opt.value]})
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 {!hideCompetitionFilter && (
                   <select
@@ -416,7 +500,7 @@ export function TodayScheduleBoard({
                       });
                     }}
                     aria-label="Filtrar por competição"
-                    className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+                    className="rounded-md border border-hairline bg-surface py-2 pr-8 pl-3 text-sm text-ink focus:border-pitch focus:outline-none"
                   >
                     <option value="">Todas as competições</option>
                     {availableCompetitions.map((comp) => (
@@ -440,7 +524,7 @@ export function TodayScheduleBoard({
                       });
                     }}
                     aria-label="Filtrar por data"
-                    className="rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#0F3D2E] focus:outline-none"
+                    className="rounded-md border border-hairline bg-surface py-2 pr-8 pl-3 text-sm text-ink focus:border-pitch focus:outline-none"
                   >
                     <option value="">Todas as datas</option>
                     {availableDates.map((dk) => (
@@ -452,90 +536,12 @@ export function TodayScheduleBoard({
                     ))}
                   </select>
                 )}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <FilterPill
-                  active={onlyAvailableNow}
-                  onClick={() => {
-                    setOnlyAvailableNow((v) => !v);
-                    trackClientEvent("filter_used", {
-                      properties: { filter: "available_now" },
-                    });
-                  }}
-                  label={`Disponível agora (${availableNowCount})`}
-                />
-                <FilterPill
-                  active={onlyMarathon}
-                  onClick={() => {
-                    setOnlyMarathon((v) => !v);
-                    trackClientEvent("filter_used", {
-                      properties: { filter: "marathon" },
-                    });
-                  }}
-                  label={`Minha Maratona (${markedIds.length})`}
-                />
-                {availableDates.length > 1 && (
-                  <FilterPill
-                    active={onlyWeekend}
-                    onClick={() => {
-                      setOnlyWeekend((v) => !v);
-                      trackClientEvent("filter_used", {
-                        properties: { filter: "weekend" },
-                      });
-                    }}
-                    label="Fim de semana"
-                  />
-                )}
-                {!hidePlatformFilter && (
-                  <>
-                    {(freeCount > 0 || onlyFree) && (
-                      <FilterPill
-                        active={onlyFree}
-                        onClick={() => {
-                          setOnlyFree((v) => !v);
-                          setSelectedPlatform("");
-                          trackClientEvent("filter_used", {
-                            properties: {
-                              filter: "platform",
-                              value: "free",
-                            },
-                          });
-                        }}
-                        label={`Grátis (${freeCount})`}
-                      />
-                    )}
-                    {PLATFORM_OPTIONS.filter(
-                      (opt) =>
-                        platformCounts[opt.value] > 0 ||
-                        selectedPlatform === opt.value
-                    ).map((opt) => (
-                      <FilterPill
-                        key={opt.value}
-                        active={!onlyFree && selectedPlatform === opt.value}
-                        onClick={() => {
-                          setOnlyFree(false);
-                          setSelectedPlatform((p) =>
-                            p === opt.value ? "" : opt.value
-                          );
-                          trackClientEvent("filter_used", {
-                            properties: {
-                              filter: "platform",
-                              value: opt.value,
-                            },
-                          });
-                        }}
-                        label={`${opt.label} (${platformCounts[opt.value]})`}
-                      />
-                    ))}
-                  </>
-                )}
 
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-[#4B5563] underline underline-offset-4 hover:text-[#111827]"
+                    className="cursor-pointer justify-self-start px-2 py-1.5 text-sm font-semibold text-pitch underline underline-offset-4 transition-colors duration-150 hover:text-pitch-hover"
                   >
                     Limpar filtros
                   </button>
@@ -546,21 +552,21 @@ export function TodayScheduleBoard({
             {feedbackError && (
               <p
                 role="alert"
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
               >
                 {feedbackError}
               </p>
             )}
           </section>
 
-          {/* Grade vertical por horário em fundo branco com divisórias finas */}
+          {/* Folha de horários em superfície branca limpa */}
           <section aria-label="Lista de partidas" className="space-y-4">
             {timelineSlots.length === 0 ? (
               !hasActiveFilters &&
               matches.length > 0 &&
               activeBaseMatches.length === 0 ? (
-                <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-left">
-                  <p className="text-sm font-medium text-[#111827]">
+                <div className="space-y-4 rounded-lg border border-hairline bg-surface p-6 sm:p-8">
+                  <p className="text-base font-semibold text-ink">
                     {isHomePage
                       ? "As partidas de hoje já terminaram."
                       : "Todas as partidas desta agenda já foram encerradas."}
@@ -569,7 +575,7 @@ export function TodayScheduleBoard({
                     {isHomePage && (
                       <Link
                         href="/jogos-de-amanha"
-                        className="inline-flex items-center rounded-md bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#14533E]"
+                        className="inline-flex items-center rounded-md bg-pitch px-4 py-2.5 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
                       >
                         Ver jogos de amanhã
                       </Link>
@@ -578,100 +584,114 @@ export function TodayScheduleBoard({
                       <button
                         type="button"
                         onClick={() => setShowFinished(true)}
-                        className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-xs font-medium text-[#4B5563] transition hover:border-[#9CA3AF] hover:text-[#111827]"
+                        className="cursor-pointer rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch"
                       >
                         Ver {finishedFilteredMatches.length}{" "}
                         {finishedFilteredMatches.length === 1
                           ? "encerrada"
-                          : "encerradas"}{" "}
-                        {isHomePage ? "de hoje" : ""}
+                          : "encerradas"}
+                        {isHomePage ? " de hoje" : ""}
                       </button>
                     )}
                   </div>
                 </div>
               ) : (
-                <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-left">
-                  <p className="text-sm font-medium text-[#111827]">
+                <div className="space-y-4 rounded-lg border border-hairline bg-surface p-6 sm:p-8">
+                  <p className="text-base font-semibold text-ink">
                     {onlyMarathon
                       ? "Você ainda não marcou nenhuma partida ativa nesta agenda."
                       : "Nenhuma partida encontrada para os filtros selecionados."}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {hasActiveFilters && (
-                      <button
-                        type="button"
-                        onClick={resetFilters}
-                        className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] hover:border-[#0F3D2E]"
-                      >
-                        Limpar filtros
-                      </button>
-                    )}
-                  </div>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="cursor-pointer rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
+                    >
+                      Limpar filtros
+                    </button>
+                  )}
                 </div>
               )
             ) : (
-              <ol className="divide-y divide-[#E4E7EC] border-t border-b border-[#E4E7EC]">
+              <ol className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-surface">
                 {timelineSlots.map((slot) => (
                   <li
                     key={slot.kickoffAt}
-                    className="py-4 sm:grid sm:grid-cols-[88px_minmax(0,1fr)] sm:gap-4"
+                    className="sm:grid sm:grid-cols-[104px_minmax(0,1fr)]"
                   >
-                    {/* Coluna dedicada de horário */}
-                    <div className="mb-2 sm:mb-0">
+                    {/* Coluna de horário */}
+                    <div className="flex items-baseline justify-between border-b border-hairline bg-subtle/50 px-4 py-2.5 sm:block sm:border-r sm:border-b-0 sm:px-4 sm:py-5">
                       <time
                         dateTime={slot.kickoffAt}
-                        className="font-display text-2xl font-bold leading-none text-[#0F3D2E] tabular-nums"
+                        className="font-display text-2xl font-extrabold leading-none text-pitch tabular-nums"
                       >
                         <LocalTime isoDate={slot.kickoffAt} />
                       </time>
-                      {availableDates.length > 1 && (
-                        <p className="mt-0.5 text-xs text-[#4B5563] tabular-nums">
-                          <LocalShortDate isoDate={slot.kickoffAt} />
-                        </p>
-                      )}
-                      {slot.minutesSincePreviousSlot !== null && (
-                        <p className="mt-1 text-[11px] text-[#6B7280]">
-                          {formatGapLabel(slot.minutesSincePreviousSlot)}
-                        </p>
-                      )}
+                      <div className="flex items-center gap-2 sm:mt-1.5 sm:block">
+                        {availableDates.length > 1 && (
+                          <p className="text-sm text-muted tabular-nums">
+                            <LocalShortDate isoDate={slot.kickoffAt} />
+                          </p>
+                        )}
+                        {slot.minutesSincePreviousSlot !== null && (
+                          <p className="text-sm text-muted">
+                            {formatGapLabel(slot.minutesSincePreviousSlot)}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {/* Partidas do mesmo horário */}
-                    <div className="divide-y divide-[#F2F4F7]">
+                    <div className="divide-y divide-hairline">
                       {slot.matches.map((match) => {
                         const isMarked = markedSet.has(match.id);
                         const isSaving = Boolean(pendingIds[match.id]);
+                        const isLive = match.effectiveStatus === "live";
 
                         return (
                           <article
                             key={match.id}
-                            className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 py-4 first:pt-0 last:pb-0 sm:gap-x-5 ${
+                            className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-4 transition-colors duration-150 sm:px-5 ${
                               isMarked
-                                ? "-mx-3 rounded-lg border-l-[3px] border-[#D97706] bg-[#FFFBEB] px-3 py-4"
-                                : ""
+                                ? "border-l-[3px] border-l-gold-border bg-gold-bg"
+                                : "hover:bg-canvas/55"
                             }`}
                           >
                             <div className="col-span-2 min-w-0 sm:col-span-1">
-                              <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
+                              <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
                                 <Link
                                   href={`/competicoes/${match.competition.slug}`}
-                                  className="font-medium hover:text-[#0F3D2E] hover:underline"
+                                  className="font-medium text-muted transition-colors duration-150 hover:text-pitch hover:underline"
                                 >
                                   {match.competition.name}
                                 </Link>
-                                <span className="text-[#9CA3AF]">/</span>
-                                <span>
-                                  {getMatchStatusLabel(match.effectiveStatus)}
+                                <span
+                                  aria-hidden="true"
+                                  className="text-hairline-strong"
+                                >
+                                  /
+                                </span>
+                                <span
+                                  className={
+                                    isLive
+                                      ? "font-semibold text-[#B91C1C]"
+                                      : "text-muted"
+                                  }
+                                >
+                                  {getMatchStatusLabel(
+                                    getEffectiveMatchStatus(match, referenceDate)
+                                  )}
                                 </span>
                               </div>
 
-                              <h3 className="mt-1 font-display text-[22px] font-extrabold leading-[1.15] tracking-tight text-[#0B1320] sm:text-2xl">
+                              <h3 className="mt-1 font-display text-2xl font-extrabold leading-[1.12] tracking-[-0.015em] text-ink">
                                 <Link
                                   href={`/jogos/${match.slug}`}
-                                  className="hover:text-[#0F3D2E] hover:underline"
+                                  className="transition-colors duration-150 hover:text-pitch"
                                 >
                                   <span>{match.homeTeam.name}</span>
-                                  <span className="mx-1.5 font-sans text-sm font-medium text-[#9CA3AF]">
+                                  <span className="mx-2 font-sans text-sm font-medium text-muted">
                                     x
                                   </span>
                                   <span>{match.awayTeam.name}</span>
@@ -679,7 +699,7 @@ export function TodayScheduleBoard({
                               </h3>
                             </div>
 
-                            <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                            <div className="col-start-1 min-w-0">
                               <BroadcastBadgeList broadcasts={match.broadcasts} />
                             </div>
 
@@ -699,55 +719,57 @@ export function TodayScheduleBoard({
               </ol>
             )}
 
-            {/* Controle discreto e lista de partidas encerradas */}
-            {finishedFilteredMatches.length > 0 && !showFinished && (hasActiveFilters || timelineSlots.length > 0) && (
-              <div className="flex items-center justify-between pt-1">
-                {hasActiveFilters ? (
-                  <p className="text-xs text-[#4B5563]">
-                    {finishedFilteredMatches.length}{" "}
-                    {finishedFilteredMatches.length === 1
-                      ? "partida encerrada corresponde"
-                      : "partidas encerradas correspondem"}{" "}
-                    aos filtros —{" "}
+            {/* Controle discreto para partidas encerradas */}
+            {finishedFilteredMatches.length > 0 &&
+              !showFinished &&
+              (hasActiveFilters || timelineSlots.length > 0) && (
+                <div className="pt-1">
+                  {hasActiveFilters ? (
+                    <p className="text-sm text-muted">
+                      {finishedFilteredMatches.length}{" "}
+                      {finishedFilteredMatches.length === 1
+                        ? "partida encerrada corresponde"
+                        : "partidas encerradas correspondem"}{" "}
+                      aos filtros.{" "}
+                      <button
+                        type="button"
+                        onClick={() => setShowFinished(true)}
+                        className="cursor-pointer font-semibold text-pitch underline underline-offset-4 transition-colors duration-150 hover:text-pitch-hover"
+                      >
+                        Mostrar encerradas
+                      </button>
+                    </p>
+                  ) : (
                     <button
                       type="button"
                       onClick={() => setShowFinished(true)}
-                      className="cursor-pointer font-semibold text-[#0F3D2E] underline underline-offset-4 hover:text-[#14533E]"
+                      className="cursor-pointer text-sm font-semibold text-muted underline underline-offset-4 transition-colors duration-150 hover:text-ink"
                     >
-                      Mostrar
+                      Ver {finishedFilteredMatches.length}{" "}
+                      {finishedFilteredMatches.length === 1
+                        ? "partida encerrada"
+                        : "partidas encerradas"}
                     </button>
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowFinished(true)}
-                    className="cursor-pointer rounded-md border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-medium text-[#4B5563] transition hover:border-[#D0D5DD] hover:text-[#111827]"
-                  >
-                    Ver {finishedFilteredMatches.length}{" "}
-                    {finishedFilteredMatches.length === 1
-                      ? "partida encerrada"
-                      : "partidas encerradas"}
-                  </button>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
 
             {showFinished && finishedFilteredMatches.length > 0 && (
-              <div className="space-y-3 border-t border-[#E4E7EC] pt-5">
+              <div className="space-y-3 pt-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
+                  <h2 className="font-display text-2xl font-bold tracking-tight text-ink">
                     Partidas encerradas ({finishedFilteredMatches.length})
-                  </h3>
+                  </h2>
                   <button
                     type="button"
                     onClick={() => setShowFinished(false)}
-                    className="cursor-pointer text-xs font-medium text-[#4B5563] underline underline-offset-4 hover:text-[#111827]"
+                    className="cursor-pointer text-sm font-semibold text-muted underline underline-offset-4 transition-colors duration-150 hover:text-ink"
                   >
                     Ocultar encerradas
                   </button>
                 </div>
 
-                <ul className="space-y-2">
+                <ul className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-surface/80">
                   {finishedFilteredMatches.map((match) => {
                     const isMarked = markedSet.has(match.id);
                     const isSaving = Boolean(pendingIds[match.id]);
@@ -755,11 +777,11 @@ export function TodayScheduleBoard({
                     return (
                       <li
                         key={match.id}
-                        className="flex flex-col justify-between gap-3 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] px-3.5 py-3 opacity-80 sm:flex-row sm:items-center"
+                        className="flex flex-col justify-between gap-3 px-4 py-3.5 opacity-80 sm:flex-row sm:items-center"
                       >
                         <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]">
-                            <span className="font-display font-bold text-[#4B5563] tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                            <span className="font-display text-base font-bold text-ink tabular-nums">
                               {availableDates.length > 1 && (
                                 <>
                                   <LocalShortDate
@@ -769,21 +791,31 @@ export function TodayScheduleBoard({
                               )}
                               <LocalTime isoDate={match.effectiveKickoffAt} />
                             </span>
-                            <span className="text-[#9CA3AF]">/</span>
+                            <span
+                              aria-hidden="true"
+                              className="text-hairline-strong"
+                            >
+                              /
+                            </span>
                             <Link
                               href={`/competicoes/${match.competition.slug}`}
-                              className="font-medium hover:text-[#111827] hover:underline"
+                              className="font-medium hover:text-ink hover:underline"
                             >
                               {match.competition.name}
                             </Link>
-                            <span className="text-[#9CA3AF]">/</span>
+                            <span
+                              aria-hidden="true"
+                              className="text-hairline-strong"
+                            >
+                              /
+                            </span>
                             <span>{getMatchStatusLabel("finished")}</span>
                           </div>
 
-                          <p className="text-sm font-semibold text-[#374151]">
+                          <p className="text-base font-semibold text-ink">
                             <Link
                               href={`/jogos/${match.slug}`}
-                              className="hover:text-[#111827] hover:underline"
+                              className="hover:text-pitch hover:underline"
                             >
                               {match.homeTeam.name} x {match.awayTeam.name}
                             </Link>
@@ -809,60 +841,65 @@ export function TodayScheduleBoard({
           </section>
         </div>
 
-        {/* Painel lateral vivo da Maratona (desktop) */}
+        {/* Painel lateral da Maratona em superfície neutra suave */}
         <aside
           aria-label="Resumo da sua maratona"
-          className="space-y-4 rounded-lg border border-[#E4E7EC] bg-[#F2F4F7] p-4 lg:sticky lg:top-6"
+          className="space-y-5 rounded-lg border border-hairline bg-subtle p-5 text-ink lg:sticky lg:top-20"
         >
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-xl font-bold text-[#111827]">
+          <div className="flex items-baseline justify-between gap-2 border-b border-hairline pb-3.5">
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink">
               Sua Maratona
             </h2>
-            <span className="text-xs font-semibold text-[#0F3D2E] tabular-nums">
+            <span className="text-sm font-semibold text-pitch tabular-nums">
               {marathonPreview.length}{" "}
-              {marathonPreview.length === 1 ? "partida" : "partidas"}
+              {marathonPreview.length === 1 ? "jogo" : "jogos"}
             </span>
           </div>
 
           {marathonPreview.length === 0 ? (
-            <p className="text-xs leading-relaxed text-[#4B5563]">
-              Marque partidas na grade ao lado para montar sua sequência em
-              horário de Brasília e acompanhar os intervalos entre jogos.
-            </p>
+            <div className="space-y-2.5 text-sm leading-relaxed text-muted">
+              <p>
+                Marque os jogos na grade para montar sua sequência do dia,
+                evitar choques de horário e gerar um card pronto para os Stories.
+              </p>
+            </div>
           ) : (
-            <ol className="space-y-2.5">
+            <ol className="divide-y divide-hairline">
               {marathonPreview.map(({ match, transitionFromPrevious }) => (
-                <li key={match.id} className="space-y-2">
+                <li
+                  key={match.id}
+                  className="space-y-2 py-3 first:pt-0 last:pb-0"
+                >
                   {transitionFromPrevious && (
                     <p
-                      className={`pl-3 text-[11px] font-medium ${
+                      className={`border-l-2 pl-2.5 text-sm font-medium ${
                         transitionFromPrevious.type === "overlap"
-                          ? "border-l-2 border-[#D97706] text-[#92400E]"
-                          : "border-l-2 border-[#D0D5DD] text-[#4B5563]"
+                          ? "border-gold-border text-gold-ink"
+                          : "border-hairline-strong text-muted"
                       }`}
                     >
                       {transitionFromPrevious.type === "overlap"
                         ? `Sobreposição de ${formatDurationMinutes(transitionFromPrevious.minutes)}`
-                        : `${formatDurationMinutes(transitionFromPrevious.minutes)} livres entre partidas`}
+                        : `${formatDurationMinutes(transitionFromPrevious.minutes)} livres`}
                     </p>
                   )}
 
-                  <div className="flex items-start justify-between gap-2 rounded-md border border-[#E4E7EC] bg-white p-2.5">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-display text-sm font-bold text-[#0F3D2E] tabular-nums">
+                      <p className="font-display text-base font-bold text-pitch tabular-nums">
                         <LocalTime isoDate={match.effectiveKickoffAt} />
                       </p>
-                      <p className="truncate text-xs font-semibold text-[#111827]">
+                      <p className="truncate text-base font-semibold text-ink">
                         {match.homeTeam.shortName} x {match.awayTeam.shortName}
                       </p>
-                      <p className="truncate text-[11px] text-[#4B5563]">
+                      <p className="truncate text-sm text-muted">
                         {match.competition.shortName}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => toggleMarking(match.id)}
-                      className="cursor-pointer text-[11px] font-medium text-[#6B7280] hover:text-[#111827]"
+                      className="shrink-0 cursor-pointer pt-0.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
                     >
                       Remover
                     </button>
@@ -874,28 +911,60 @@ export function TodayScheduleBoard({
 
           <PushConsentBanner markedCount={markedIds.length} />
 
-          <Link
-            href="/minha-maratona"
-            className="block w-full rounded-md border border-[#D0D5DD] bg-white px-3 py-2 text-center text-xs font-semibold text-[#111827] transition hover:border-[#0F3D2E] hover:text-[#0F3D2E]"
-          >
-            Abrir Minha Maratona completa
-          </Link>
+          <div className="space-y-2.5 border-t border-hairline pt-4">
+            {marathonPreview.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsStoryModalOpen(true)}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-pitch px-4 py-2.5 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="h-4 w-4 fill-none stroke-current"
+                    strokeWidth="1.7"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M11 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-6 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm6 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6.7 8.5l2.6 1.5m0-4-2.6 1.5"
+                    />
+                  </svg>
+                  <span>Compartilhar Story</span>
+                </button>
+                <Link
+                  href="/minha-maratona"
+                  className="block w-full py-1.5 text-center text-sm font-medium text-muted underline underline-offset-4 transition-colors duration-150 hover:text-ink"
+                >
+                  Abrir Minha Maratona completa
+                </Link>
+              </>
+            ) : (
+              <Link
+                href="/minha-maratona"
+                className="block w-full rounded-md border border-hairline-strong bg-surface px-4 py-2.5 text-center text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch"
+              >
+                Ver Minha Maratona
+              </Link>
+            )}
+          </div>
         </aside>
       </div>
 
-      {/* Barra fixa discreta no mobile quando houver partidas marcadas */}
+      {/* Barra fixa no mobile quando houver partidas marcadas */}
       {markedIds.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#D0D5DD] bg-white px-4 py-3 shadow-lg lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/14 bg-pitch px-4 py-3 text-on-pitch shadow-lg lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <p className="text-xs font-semibold text-[#111827]">
+            <p className="text-sm font-semibold text-on-pitch tabular-nums">
               {markedIds.length}{" "}
               {markedIds.length === 1
-                ? "partida na sua maratona"
-                : "partidas na sua maratona"}
+                ? "jogo na maratona"
+                : "jogos na maratona"}
             </p>
             <Link
               href="/minha-maratona"
-              className="rounded-md bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-semibold text-white"
+              className="rounded-md bg-gold px-4 py-2 text-sm font-bold text-ink"
             >
               Ver sequência
             </Link>
@@ -903,7 +972,13 @@ export function TodayScheduleBoard({
         </div>
       )}
 
-      <AdSlotPlaceholder slotName="agenda-rodape" />
+      {isStoryModalOpen && (
+        <MarathonStoryModal
+          onClose={() => setIsStoryModalOpen(false)}
+          sequence={marathonPreview}
+          mode="all"
+        />
+      )}
     </div>
   );
 }

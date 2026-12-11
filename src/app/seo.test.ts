@@ -25,12 +25,20 @@ describe("SEO sitemap & robots (#3)", () => {
     expect(urls.some((u) => u.endsWith("/jogos-do-fim-de-semana"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/jogos-no-youtube"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/jogos-na-disney-plus"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/jogos-na-cazetv"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/jogos-na-globo"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/jogos-no-sportv"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/jogos-no-premiere"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/jogos-no-prime-video"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/jogos-na-espn"))).toBe(true);
     expect(urls.some((u) => u.includes("/competicoes/brasileirao-serie-a"))).toBe(
       true
     );
+    expect(urls.some((u) => u.includes("/times/corinthians"))).toBe(true);
     expect(urls.some((u) => u.includes("/jogos/"))).toBe(true);
     expect(urls.some((u) => u.includes("/minha-maratona"))).toBe(false);
     expect(urls.some((u) => u.includes("/admin"))).toBe(false);
+    expect(entries.every((e) => e.lastModified instanceof Date)).toBe(true);
   });
 
   it("builds dynamic SEO metadata with canonical URL and pt_BR Open Graph", () => {
@@ -48,6 +56,14 @@ describe("SEO sitemap & robots (#3)", () => {
       locale: "pt_BR",
       siteName: "Rodada na Tela",
     });
+
+    const noIndexMeta = buildPublicMetadata({
+      title: "Time sem jogos",
+      description: "Sem partidas.",
+      canonicalPath: "/times/time-sem-jogos",
+      noIndex: true,
+    });
+    expect(noIndexMeta.robots).toEqual({ index: false, follow: true });
   });
 
   it("resolves production and preview URLs without falling back to localhost on Vercel", () => {

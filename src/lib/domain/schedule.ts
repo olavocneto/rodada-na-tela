@@ -89,6 +89,71 @@ export function formatBrasiliaShortDate(isoDate: string): string {
 }
 
 /**
+ * Formats an ISO timestamp in America/Sao_Paulo with explicit -03:00 offset
+ * (Brazil has not observed DST since 2019).
+ */
+export function formatBrasiliaIso(isoDate: string): string {
+  const date = new Date(isoDate);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BRASILIA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "00";
+
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}:${get("second")}-03:00`;
+}
+
+/**
+ * Returns the effective display status for a match, treating elapsed matches
+ * as "finished" even if the upstream sync hasn't updated yet.
+ */
+export function getEffectiveMatchStatus(
+  match: Pick<Partida, "effectiveStatus" | "effectiveKickoffAt">,
+  now: Date = new Date()
+): SituacaoPartida {
+  return isMatchFinished(match, now) ? "finished" : match.effectiveStatus;
+}
+
+/**
+ * Returns the latest sync/verification timestamp across matches, falling back to fallbackIso.
+ */
+export function getLatestDataTimestampIso(
+  matches: Partida[],
+  fallbackIso: string
+): string {
+  let latestMs = Number.NEGATIVE_INFINITY;
+
+  const consider = (iso: string | null | undefined) => {
+    if (!iso) return;
+    const ms = new Date(iso).getTime();
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+    }
+  };
+
+  for (const match of matches) {
+    consider(match.lastSyncedAt);
+    for (const b of match.broadcasts) {
+      consider(b.verifiedAt);
+      consider(b.lastCheckedAt);
+    }
+  }
+
+  return Number.isFinite(latestMs)
+    ? new Date(latestMs).toISOString()
+    : fallbackIso;
+}
+
+/**
  * Converts a Brasília local date (YYYY-MM-DD) and HH:mm into a UTC ISO string.
  * Brazil does not observe DST since 2019 (fixed UTC-03:00).
  */
@@ -498,6 +563,13 @@ export function formatGapLabel(minutes: number): string {
 export function buildSingleMatchJsonLd(match: Partida, siteUrl: string) {
   const baseUrl = siteUrl.replace(/\/$/, "");
   const primary = getPrimaryBroadcast(match.broadcasts);
+  const startDate = formatBrasiliaIso(match.effectiveKickoffAt);
+  const endDate = formatBrasiliaIso(
+    new Date(
+      new Date(match.effectiveKickoffAt).getTime() +
+        MATCH_FINISH_THRESHOLD_MINUTES * 60_000
+    ).toISOString()
+  );
   const eventStatus =
     match.effectiveStatus === "cancelled"
       ? "https://schema.org/EventCancelled"
@@ -505,18 +577,21 @@ export function buildSingleMatchJsonLd(match: Partida, siteUrl: string) {
         ? "https://schema.org/EventPostponed"
         : "https://schema.org/EventScheduled";
 
+  const homeTeam = { "@type": "SportsTeam" as const, name: match.homeTeam.name };
+  const awayTeam = { "@type": "SportsTeam" as const, name: match.awayTeam.name };
+
   return {
     "@context": "https://schema.org",
     "@type": "SportsEvent" as const,
     name: `${match.homeTeam.name} x ${match.awayTeam.name}`,
-    startDate: match.effectiveKickoffAt,
+    startDate,
+    endDate,
     eventStatus,
     sport: "Soccer",
     url: `${baseUrl}/jogos/${match.slug}`,
-    competitor: [
-      { "@type": "SportsTeam", name: match.homeTeam.name },
-      { "@type": "SportsTeam", name: match.awayTeam.name },
-    ],
+    homeTeam,
+    awayTeam,
+    competitor: [homeTeam, awayTeam],
     ...(match.venueName
       ? {
           location: {
@@ -536,6 +611,40 @@ export function buildSingleMatchJsonLd(match: Partida, siteUrl: string) {
           },
         }
       : {}),
+  };
+}
+
+/**
+ * Builds schema.org WebSite JSON-LD for the homepage.
+ */
+export function buildWebSiteJsonLd(siteUrl: string) {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite" as const,
+    name: "Rodada na Tela",
+    url: `${baseUrl}/`,
+    inLanguage: "pt-BR",
+  };
+}
+
+/**
+ * Builds schema.org BreadcrumbList JSON-LD for internal pages.
+ */
+export function buildBreadcrumbJsonLd(
+  items: Array<{ name: string; path: string }>,
+  siteUrl: string
+) {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList" as const,
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem" as const,
+      position: index + 1,
+      name: item.name,
+      item: item.path === "/" ? `${baseUrl}/` : `${baseUrl}${item.path}`,
+    })),
   };
 }
 

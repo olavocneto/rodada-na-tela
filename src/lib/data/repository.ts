@@ -6,11 +6,14 @@ import {
   formatBrasiliaDateLabel,
   getBrasiliaDateKey,
   getBrasiliaDayUtcBounds,
+  getLatestDataTimestampIso,
+  isMatchFinished,
   isMatchVisibleOnPublicSchedule,
   sortMatchesByKickoff,
 } from "../domain/schedule";
 import type {
   AgendaDoDia,
+  Clube,
   Competicao,
   ConfiancaTransmissao,
   EstadoTransmissao,
@@ -259,15 +262,17 @@ export async function getTodaySchedule(
 }
 
 /**
- * Loads matches across multiple upcoming Brasília days (used for weekend, platform, and competition pages).
+ * Loads matches across a relative Brasília day window [today - daysBack, today + daysForward).
  */
-export async function getUpcomingSchedule(
-  days: number = 7,
+export async function getScheduleWindow(
+  daysBack: number = 0,
+  daysForward: number = 7,
   now: Date = new Date(),
   options?: { includeNoBrazilBroadcast?: boolean }
 ): Promise<Partida[]> {
-  const startDateKey = getBrasiliaDateKey(now);
-  const endDateKey = addDaysToBrasiliaDateKey(startDateKey, days);
+  const todayKey = getBrasiliaDateKey(now);
+  const startDateKey = addDaysToBrasiliaDateKey(todayKey, -daysBack);
+  const endDateKey = addDaysToBrasiliaDateKey(todayKey, daysForward);
   const { startUtc } = getBrasiliaDayUtcBounds(startDateKey);
   const { endUtc } = getBrasiliaDayUtcBounds(endDateKey);
   const includeHidden = Boolean(options?.includeNoBrazilBroadcast);
@@ -291,14 +296,25 @@ export async function getUpcomingSchedule(
   }
 
   const allMatches: Partida[] = [];
-  for (let i = 0; i < days; i++) {
-    const dateKey = addDaysToBrasiliaDateKey(startDateKey, i);
+  for (let i = -daysBack; i < daysForward; i++) {
+    const dateKey = addDaysToBrasiliaDateKey(todayKey, i);
     const seed = createSeedMatchesForDate(dateKey);
     allMatches.push(
       ...(includeHidden ? seed : seed.filter(isMatchVisibleOnPublicSchedule))
     );
   }
   return sortMatchesByKickoff(allMatches);
+}
+
+/**
+ * Loads matches across multiple upcoming Brasília days (used for weekend, platform, and competition pages).
+ */
+export async function getUpcomingSchedule(
+  days: number = 7,
+  now: Date = new Date(),
+  options?: { includeNoBrazilBroadcast?: boolean }
+): Promise<Partida[]> {
+  return getScheduleWindow(0, days, now, options);
 }
 
 export async function getActiveCompetitions(): Promise<Competicao[]> {
@@ -353,8 +369,98 @@ export async function getMatchBySlug(
     }
   }
 
-  const upcoming = await getUpcomingSchedule(7, now);
-  return upcoming.find((m) => m.slug === slug) ?? null;
+  const windowMatches = await getScheduleWindow(7, 14, now);
+  return windowMatches.find((m) => m.slug === slug) ?? null;
+}
+
+export async function getTeamBySlug(slug: string): Promise<Clube | null> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("teams")
+      .select("id, slug, name, short_name")
+      .eq("slug", slug)
+      .maybeSingle();
+
+    if (!error && data) {
+      return {
+        id: data.id as string,
+        slug: data.slug as string,
+        name: data.name as string,
+        shortName: data.short_name as string,
+      };
+    }
+  }
+
+  const seed = createSeedMatchesForDate(getBrasiliaDateKey());
+  for (const match of seed) {
+    if (match.homeTeam.slug === slug) return match.homeTeam;
+    if (match.awayTeam.slug === slug) return match.awayTeam;
+  }
+  return null;
+}
+
+export async function getTeamSchedule(
+  teamSlug: string,
+  now: Date = new Date()
+): Promise<{
+  team: Clube;
+  upcomingMatches: Partida[];
+  recentMatches: Partida[];
+  allMatches: Partida[];
+} | null> {
+  const [team, windowMatches] = await Promise.all([
+    getTeamBySlug(teamSlug),
+    getScheduleWindow(14, 30, now),
+  ]);
+  if (!team) return null;
+
+  const teamMatches = windowMatches.filter(
+    (m) => m.homeTeam.slug === teamSlug || m.awayTeam.slug === teamSlug
+  );
+  const upcomingMatches = teamMatches.filter((m) => !isMatchFinished(m, now));
+  const recentMatches = teamMatches
+    .filter((m) => isMatchFinished(m, now))
+    .sort(
+      (a, b) =>
+        new Date(b.effectiveKickoffAt).getTime() -
+        new Date(a.effectiveKickoffAt).getTime()
+    );
+
+  return {
+    team,
+    upcomingMatches,
+    recentMatches,
+    allMatches: teamMatches,
+  };
+}
+
+export async function getMatchesForSitemap(
+  now: Date = new Date()
+): Promise<Partida[]> {
+  return getScheduleWindow(7, 14, now);
+}
+
+export async function getActiveTeamsForSitemap(
+  now: Date = new Date()
+): Promise<Array<{ slug: string; lastModified: Date }>> {
+  const matches = await getScheduleWindow(7, 14, now);
+  const bySlug = new Map<string, Partida[]>();
+
+  for (const match of matches) {
+    for (const team of [match.homeTeam, match.awayTeam]) {
+      const list = bySlug.get(team.slug) ?? [];
+      list.push(match);
+      bySlug.set(team.slug, list);
+    }
+  }
+
+  return Array.from(bySlug.entries()).map(([slug, teamMatches]) => ({
+    slug,
+    lastModified: new Date(
+      getLatestDataTimestampIso(teamMatches, now.toISOString())
+    ),
+  }));
 }
 
 /**

@@ -45,6 +45,7 @@ export function buildPublicMetadata(params: {
   title: string;
   description: string;
   canonicalPath: string;
+  noIndex?: boolean;
 }): Metadata {
   return {
     title: params.title,
@@ -52,6 +53,14 @@ export function buildPublicMetadata(params: {
     alternates: {
       canonical: params.canonicalPath,
     },
+    ...(params.noIndex
+      ? {
+          robots: {
+            index: false,
+            follow: true,
+          },
+        }
+      : {}),
     openGraph: {
       title: params.title,
       description: params.description,

@@ -7,6 +7,7 @@ import {
   getMarkedFixtureIds,
   getMatchBySlug,
   getScheduleForDate,
+  getTeamSchedule,
   getTodaySchedule,
   getUpcomingSchedule,
   setFixtureMarking,
@@ -67,5 +68,13 @@ describe("Repository local persistence & today schedule", () => {
     const firstSlug = tomorrow.matches[0].slug;
     const found = await getMatchBySlug(firstSlug, fixedNow);
     expect(found?.slug).toBe(firstSlug);
+
+    const lateNightBrt = new Date("2026-12-11T01:30:00.000Z"); // 22:30 BRT on Dec 10
+    const brtToday = await getTodaySchedule(lateNightBrt);
+    expect(brtToday.dateKeyBrt).toBe("2026-12-10");
+
+    const teamSchedule = await getTeamSchedule("corinthians", fixedNow);
+    expect(teamSchedule?.team.slug).toBe("corinthians");
+    expect(teamSchedule?.allMatches.length).toBeGreaterThan(0);
   });
 });

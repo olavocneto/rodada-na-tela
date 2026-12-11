@@ -5,7 +5,7 @@ import { SiteShell } from "@/components/SiteShell";
 import { getUpcomingSchedule } from "@/lib/data/repository";
 
 export const metadata: Metadata = {
-  title: "Minha Maratona de Futebol — Meu Sábado e Meu Domingo",
+  title: "Minha Maratona de Futebol: Meu Sábado e Meu Domingo",
   description:
     "Organize sua sequência de partidas marcadas em horário de Brasília, veja intervalos livres e encaixe novas partidas.",
   robots: {
@@ -28,17 +28,20 @@ export default async function MinhaMaratonaPage() {
   const data = await getCachedUpcoming();
 
   return (
-    <SiteShell activePath="/minha-maratona">
-      <div className="mb-6">
-        <h1 className="font-display text-4xl font-extrabold tracking-tight text-[#111827] sm:text-5xl">
-          Minha Maratona
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
-          Sua sequência cronológica de partidas marcadas, com intervalos entre
-          partidas e modos Meu sábado e Meu domingo.
-        </p>
-      </div>
-
+    <SiteShell
+      activePath="/minha-maratona"
+      masthead={
+        <div className="space-y-2">
+          <h1 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-extrabold leading-[0.95] tracking-[-0.03em] text-ink">
+            Minha Maratona
+          </h1>
+          <p className="max-w-xl text-base text-muted">
+            Sua sequência cronológica de partidas marcadas, com intervalos
+            livres e imagem pronta para compartilhar nos Stories.
+          </p>
+        </div>
+      }
+    >
       <MarathonBoard
         upcomingMatches={data.matches}
         generatedAtIso={data.generatedAtIso}

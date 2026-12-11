@@ -21,11 +21,19 @@ function detectIosNonStandalone(): boolean {
   const isIos = /iPad|iPhone|iPod/.test(ua);
   const isStandalone =
     window.matchMedia("(display-mode: standalone)").matches ||
-    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+    Boolean(
+      (window.navigator as Navigator & { standalone?: boolean }).standalone
+    );
   return isIos && !isStandalone;
 }
 
-export function PushConsentBanner({ markedCount }: { markedCount: number }) {
+export function PushConsentBanner({
+  markedCount,
+  onDark = false,
+}: {
+  markedCount: number;
+  onDark?: boolean;
+}) {
   const [supported, setSupported] = useState(false);
   const [isIosSafari, setIsIosSafari] = useState(false);
   const [permission, setPermission] =
@@ -43,7 +51,9 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
     fetch("/api/push/subscribe", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then(
-        (data: { subscribed?: boolean; vapidPublicKey?: string | null } | null) => {
+        (
+          data: { subscribed?: boolean; vapidPublicKey?: string | null } | null
+        ) => {
           if (cancelled) return;
           const hasPush =
             typeof window !== "undefined" &&
@@ -71,14 +81,19 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
 
   if (isIosSafari) {
     return (
-      <div className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-3.5 text-xs text-[#1E3A8A]">
+      <div
+        className={`rounded-md p-3.5 text-sm ${
+          onDark
+            ? "bg-white/10 text-on-pitch"
+            : "border border-hairline bg-subtle text-ink"
+        }`}
+      >
         <p className="font-semibold">
           Receber lembrete 15 min antes no iPhone
         </p>
-        <p className="mt-1 text-[#1E40AF]">
+        <p className={`mt-1 ${onDark ? "text-on-pitch-muted" : "text-muted"}`}>
           Toque em <strong>Compartilhar</strong> no Safari e escolha{" "}
-          <strong>Adicionar à Tela de Início</strong>. Depois abra o app pela
-          Tela de Início para ativar os lembretes.
+          <strong>Adicionar à Tela de Início</strong> para ativar os avisos.
         </p>
       </div>
     );
@@ -88,9 +103,15 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
 
   if (subscribed && permission === "granted") {
     return (
-      <div className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-medium text-[#065F46]">
+      <div
+        className={`rounded-md px-3.5 py-2.5 text-sm font-medium ${
+          onDark
+            ? "bg-emerald-950/60 text-emerald-200"
+            : "border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+        }`}
+      >
         Lembretes ativados. Avisaremos 15 minutos antes das suas partidas
-        marcadas e se houver alteração de horário ou transmissão.
+        marcadas.
       </div>
     );
   }
@@ -143,22 +164,34 @@ export function PushConsentBanner({ markedCount }: { markedCount: number }) {
   }
 
   return (
-    <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#D0D5DD] bg-white p-3.5 sm:flex-row sm:items-center">
-      <div className="space-y-0.5 text-xs">
-        <p className="font-semibold text-[#111827]">
-          Ativar lembrete 15 min antes do início
+    <div
+      className={`flex flex-col justify-between gap-3 rounded-md p-3.5 ${
+        onDark
+          ? "bg-white/10 text-on-pitch"
+          : "border border-hairline bg-surface sm:flex-row sm:items-center"
+      }`}
+    >
+      <div className="space-y-0.5 text-sm">
+        <p className="font-semibold">Avisar 15 min antes do início</p>
+        <p className={onDark ? "text-on-pitch-muted" : "text-muted"}>
+          Receba lembrete do pontapé inicial e mudanças de canal.
         </p>
-        <p className="text-[#4B5563]">
-          Receba aviso antes do pontapé e em mudanças de horário ou transmissão.
-        </p>
-        {feedback && <p className="pt-1 text-[#B45309]">{feedback}</p>}
+        {feedback && (
+          <p className={`pt-1 ${onDark ? "text-gold" : "text-gold-ink"}`}>
+            {feedback}
+          </p>
+        )}
       </div>
 
       <button
         type="button"
         onClick={handleEnablePush}
         disabled={busy}
-        className="shrink-0 cursor-pointer rounded-md bg-[#0F3D2E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
+        className={`shrink-0 cursor-pointer rounded-md px-3.5 py-2 text-sm font-semibold transition-colors duration-150 disabled:opacity-50 ${
+          onDark
+            ? "bg-gold text-ink hover:bg-[#FACC15]"
+            : "bg-pitch text-on-pitch hover:bg-pitch-hover"
+        }`}
       >
         {busy ? "Ativando..." : "Ativar lembretes"}
       </button>

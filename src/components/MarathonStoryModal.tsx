@@ -50,7 +50,7 @@ export function MarathonStoryModal({
   }, [onClose]);
 
   const fileName = `rodada-na-tela-${mode === "all" ? "maratona" : mode}.png`;
-  const title = `${getMarathonModeTitle(mode)} — Rodada na Tela`;
+  const title = `${getMarathonModeTitle(mode)} | Rodada na Tela`;
 
   function handleDownload() {
     if (!previewUrl) return;
@@ -105,21 +105,21 @@ export function MarathonStoryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="story-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[#E4E7EC] bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-[#E4E7EC] px-5 py-3.5">
+      <div className="animate-entrance flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
           <div>
             <h2
               id="story-modal-title"
-              className="font-display text-xl font-bold text-[#111827]"
+              className="font-display text-2xl font-extrabold leading-none text-ink"
             >
-              Compartilhar
+              Compartilhar Story
             </h2>
-            <p className="text-xs text-[#4B5563]">
+            <p className="mt-1 text-sm text-muted">
               Salve ou envie direto para Instagram Stories e WhatsApp.
             </p>
           </div>
@@ -127,19 +127,19 @@ export function MarathonStoryModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar pré-visualização"
-            className="cursor-pointer rounded-md p-1.5 text-sm font-semibold text-[#4B5563] hover:bg-[#F2F4F7] hover:text-[#111827]"
+            className="cursor-pointer rounded-md p-2 text-sm font-semibold text-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
           >
             ✕
           </button>
         </div>
 
-        <div className="flex flex-1 items-center justify-center overflow-y-auto bg-[#F2F4F7] p-4">
+        <div className="flex flex-1 items-center justify-center overflow-y-auto bg-subtle p-5">
           {error ? (
-            <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+            <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
               {error}
             </p>
           ) : !previewUrl ? (
-            <div className="flex aspect-[9/16] w-full max-w-[260px] items-center justify-center rounded-lg border border-[#E4E7EC] bg-[#0F3D2E] text-xs font-medium text-white">
+            <div className="flex aspect-[9/16] w-full max-w-[260px] items-center justify-center rounded-lg bg-pitch text-sm font-medium text-on-pitch">
               Gerando imagem para Story...
             </div>
           ) : (
@@ -147,17 +147,17 @@ export function MarathonStoryModal({
             <img
               src={previewUrl}
               alt={`Pré-visualização do Story: ${title}`}
-              className="max-h-[58vh] w-auto rounded-lg border border-[#D0D5DD] shadow-md"
+              className="max-h-[58vh] w-auto rounded-lg border border-hairline-strong shadow-md"
             />
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E4E7EC] bg-white px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-hairline bg-surface px-5 py-4">
           <button
             type="button"
             onClick={handleDownload}
             disabled={!previewUrl}
-            className="cursor-pointer rounded-md border border-[#D0D5DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] hover:border-[#9CA3AF] disabled:opacity-50"
+            className="cursor-pointer rounded-md border border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch disabled:opacity-50"
           >
             Baixar PNG
           </button>
@@ -167,7 +167,7 @@ export function MarathonStoryModal({
               type="button"
               onClick={handleShare}
               disabled={!blob || sharing}
-              className="cursor-pointer rounded-md bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14533E] disabled:opacity-50"
+              className="cursor-pointer rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover disabled:opacity-50"
             >
               {sharing ? "Abrindo..." : "Compartilhar"}
             </button>

@@ -1,14 +1,17 @@
 import { revalidatePath } from "next/cache";
+import { CHANNELS } from "../domain/channels";
 
 export function invalidateScheduleCaches(params?: {
   competitionSlug?: string | null;
   matchSlug?: string | null;
+  teamSlugs?: string[];
 }) {
   revalidatePath("/");
   revalidatePath("/jogos-de-amanha");
   revalidatePath("/jogos-do-fim-de-semana");
-  revalidatePath("/jogos-no-youtube");
-  revalidatePath("/jogos-na-disney-plus");
+  for (const channel of CHANNELS) {
+    revalidatePath(channel.path);
+  }
   revalidatePath("/minha-maratona");
   revalidatePath("/sitemap.xml");
   revalidatePath("/admin");
@@ -18,5 +21,10 @@ export function invalidateScheduleCaches(params?: {
   }
   if (params?.matchSlug) {
     revalidatePath(`/jogos/${params.matchSlug}`);
+  }
+  if (params?.teamSlugs) {
+    for (const slug of params.teamSlugs) {
+      if (slug) revalidatePath(`/times/${slug}`);
+    }
   }
 }

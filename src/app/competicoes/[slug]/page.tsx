@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SiteShell } from "@/components/SiteShell";
@@ -8,7 +9,11 @@ import {
   getCompetitionBySlug,
   getUpcomingSchedule,
 } from "@/lib/data/repository";
-import { buildSportsEventJsonLd, filterMatches } from "@/lib/domain/schedule";
+import {
+  buildBreadcrumbJsonLd,
+  filterMatches,
+  getLatestDataTimestampIso,
+} from "@/lib/domain/schedule";
 import { buildPublicMetadata, SITE_URL } from "@/lib/seo/metadata";
 
 async function getCachedCompetitionData(slug: string) {
@@ -21,10 +26,14 @@ async function getCachedCompetitionData(slug: string) {
   ]);
   if (!competition) return null;
 
+  const matches = filterMatches(upcoming, { competitionSlug: slug }, now);
+  const generatedAtIso = now.toISOString();
+
   return {
     competition,
-    matches: filterMatches(upcoming, { competitionSlug: slug }, now),
-    generatedAtIso: now.toISOString(),
+    matches,
+    generatedAtIso,
+    lastUpdatedIso: getLatestDataTimestampIso(matches, generatedAtIso),
   };
 }
 
@@ -40,7 +49,7 @@ export async function generateMetadata({
   }
 
   return buildPublicMetadata({
-    title: `${data.competition.name} — Jogos e Onde Assistir no YouTube e Disney+`,
+    title: `${data.competition.name}: Jogos e Onde Assistir Ao Vivo`,
     description: `Agenda de partidas da competição ${data.competition.name} em horário de Brasília com transmissões oficiais no Brasil.`,
     canonicalPath: `/competicoes/${data.competition.slug}`,
   });
@@ -55,29 +64,42 @@ async function CompetitionContent({
   const data = await getCachedCompetitionData(slug);
   if (!data) notFound();
 
-  const jsonLd = buildSportsEventJsonLd(
-    data.matches,
-    SITE_URL,
-    `${data.competition.name} — Rodada na Tela`
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: "Início", path: "/" },
+      {
+        name: data.competition.name,
+        path: `/competicoes/${data.competition.slug}`,
+      },
+    ],
+    SITE_URL
   );
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      <div className="mb-6">
-        <p className="text-xs font-semibold text-[#0F3D2E]">
-          {data.competition.country}
-        </p>
-        <h1 className="mt-1 font-display text-4xl font-extrabold tracking-tight text-[#111827] sm:text-5xl">
+      <nav
+        aria-label="Breadcrumb"
+        className="mb-4 flex items-center gap-2 text-sm text-muted"
+      >
+        <Link href="/" className="hover:text-pitch hover:underline">
+          Início
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span className="font-medium text-ink">{data.competition.name}</span>
+      </nav>
+
+      <div className="mb-6 space-y-2 border-b border-hairline pb-5">
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[0.98] tracking-[-0.03em] text-ink">
           {data.competition.name}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#4B5563]">
-          Próximas partidas em horário de Brasília e disponibilidade no YouTube
-          aberto e Disney+.
+        <p className="max-w-xl text-base text-muted">
+          Próximas partidas ({data.competition.country}) em horário de Brasília
+          com transmissões oficiais no Brasil.
         </p>
       </div>
 
@@ -85,6 +107,7 @@ async function CompetitionContent({
         matches={data.matches}
         dateLabelPtBr="Próximos dias"
         generatedAtIso={data.generatedAtIso}
+        lastUpdatedIso={data.lastUpdatedIso}
         hideCompetitionFilter
       />
     </>
@@ -100,7 +123,7 @@ export default function CompetitionPage({
     <SiteShell>
       <Suspense
         fallback={
-          <div className="py-12 text-sm text-zinc-400">
+          <div className="py-12 text-base text-muted">
             Carregando partidas da competição...
           </div>
         }

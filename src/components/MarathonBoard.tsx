@@ -68,8 +68,12 @@ export function MarathonBoard({
     <div className="space-y-6">
       <PushConsentBanner markedCount={markedSet.size} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
-        <div className="inline-flex rounded-md border border-[#D0D5DD] bg-[#F2F4F7] p-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+        <div
+          role="tablist"
+          aria-label="Período da maratona"
+          className="inline-flex rounded-lg border border-hairline bg-subtle p-1"
+        >
           {(
             [
               { id: "all", label: "Todos os dias" },
@@ -82,12 +86,13 @@ export function MarathonBoard({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setMode(tab.id)}
-                aria-pressed={active}
-                className={`cursor-pointer rounded px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 ${
                   active
-                    ? "bg-[#0F3D2E] text-white"
-                    : "text-[#4B5563] hover:text-[#111827]"
+                    ? "bg-surface text-pitch shadow-xs"
+                    : "text-muted hover:text-ink"
                 }`}
               >
                 {tab.label}
@@ -96,8 +101,8 @@ export function MarathonBoard({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-xs font-medium text-[#4B5563] tabular-nums">
+        <div className="flex flex-wrap items-center gap-4">
+          <p className="text-sm font-medium text-muted tabular-nums">
             {sequence.length}{" "}
             {sequence.length === 1
               ? "partida na sequência"
@@ -108,12 +113,12 @@ export function MarathonBoard({
             <button
               type="button"
               onClick={() => setIsStoryModalOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#0F3D2E] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#14533E]"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
-                className="h-3.5 w-3.5 fill-none stroke-current"
+                className="h-4 w-4 fill-none stroke-current"
                 strokeWidth="1.6"
               >
                 <path
@@ -122,19 +127,19 @@ export function MarathonBoard({
                   d="M11 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-6 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm6 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6.7 8.5l2.6 1.5m0-4-2.6 1.5"
                 />
               </svg>
-              Compartilhar
+              <span>Compartilhar Story</span>
             </button>
           )}
         </div>
       </div>
 
       {!isLoaded ? (
-        <div className="rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8 text-sm text-[#4B5563]">
+        <div className="rounded-lg border border-hairline bg-surface p-8 text-base text-muted">
           Carregando sua maratona...
         </div>
       ) : sequence.length === 0 ? (
-        <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] p-8">
-          <p className="text-sm font-medium text-[#111827]">
+        <div className="space-y-4 rounded-lg border border-hairline bg-surface p-8">
+          <p className="text-base font-semibold text-ink">
             Nenhuma partida marcada{" "}
             {mode === "saturday"
               ? "para o sábado"
@@ -143,11 +148,15 @@ export function MarathonBoard({
                 : "ainda"}
             .
           </p>
+          <p className="max-w-xl text-sm text-muted">
+            Escolha partidas na agenda do dia para montar sua sequência sem
+            choques de horário e compartilhar o card nos Stories.
+          </p>
           <Link
             href="/"
-            className="inline-flex items-center rounded-md bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14533E]"
+            className="inline-flex items-center rounded-md bg-pitch px-4 py-2.5 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
           >
-            Explorar agenda e marcar partidas
+            Explorar agenda de hoje
           </Link>
         </div>
       ) : (
@@ -158,41 +167,41 @@ export function MarathonBoard({
             return (
               <li key={match.id} className="space-y-3">
                 {transitionFromPrevious && (
-                  <div className="ml-4 space-y-2 border-l-2 border-dashed border-[#D0D5DD] py-1 pl-4">
+                  <div className="ml-4 space-y-3 border-l-2 border-dashed border-hairline-strong py-1.5 pl-4">
                     {transitionFromPrevious.type === "overlap" ? (
-                      <div className="inline-flex items-center rounded border border-[#F59E0B] bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E]">
+                      <p className="text-sm font-semibold text-gold-ink">
                         Sobreposição estimada de{" "}
                         {formatDurationMinutes(transitionFromPrevious.minutes)}
-                      </div>
+                      </p>
                     ) : (
-                      <div className="space-y-2">
-                        <div className="inline-flex items-center rounded border border-[#E4E7EC] bg-[#F2F4F7] px-3 py-1 text-xs text-[#374151]">
+                      <div className="space-y-2.5">
+                        <p className="text-sm text-muted">
                           Janela livre de{" "}
-                          <strong className="ml-1 text-[#0F3D2E]">
+                          <strong className="font-semibold text-pitch">
                             {formatDurationMinutes(
                               transitionFromPrevious.minutes
                             )}
                           </strong>
-                        </div>
+                        </p>
 
                         {transitionFromPrevious.suggestions.length > 0 && (
-                          <div className="space-y-2 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] p-3">
-                            <p className="text-xs font-semibold text-[#374151]">
+                          <div className="space-y-2 pt-1">
+                            <p className="text-sm font-semibold text-ink">
                               Encaixar nesta janela livre
                             </p>
-                            <div className="grid gap-2 sm:grid-cols-2">
+                            <ul className="divide-y divide-hairline overflow-hidden rounded-md border border-hairline bg-surface">
                               {transitionFromPrevious.suggestions.map(
                                 (suggestion) => (
-                                  <div
+                                  <li
                                     key={suggestion.id}
-                                    className="flex items-center justify-between gap-2 rounded border border-[#E4E7EC] bg-white px-3 py-2"
+                                    className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                                   >
                                     <div className="min-w-0">
-                                      <p className="truncate text-xs font-semibold text-[#111827]">
+                                      <p className="truncate text-sm font-semibold text-ink">
                                         {suggestion.homeTeam.shortName} x{" "}
                                         {suggestion.awayTeam.shortName}
                                       </p>
-                                      <p className="text-[11px] text-[#4B5563] tabular-nums">
+                                      <p className="text-sm text-muted tabular-nums">
                                         <LocalTime
                                           isoDate={
                                             suggestion.effectiveKickoffAt
@@ -209,14 +218,14 @@ export function MarathonBoard({
                                       disabled={Boolean(
                                         pendingIds[suggestion.id]
                                       )}
-                                      className="shrink-0 cursor-pointer rounded bg-[#0F3D2E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#14533E]"
+                                      className="shrink-0 cursor-pointer rounded-md bg-pitch px-3 py-1.5 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover disabled:opacity-50"
                                     >
                                       Encaixar
                                     </button>
-                                  </div>
+                                  </li>
                                 )
                               )}
-                            </div>
+                            </ul>
                           </div>
                         )}
                       </div>
@@ -225,46 +234,56 @@ export function MarathonBoard({
                 )}
 
                 <article
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-lg border border-[#E4E7EC] border-l-4 p-4 sm:gap-x-5 sm:p-5 ${
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 rounded-lg border border-hairline border-l-4 p-4 sm:gap-x-5 sm:p-5 ${
                     finished
-                      ? "border-l-[#9CA3AF] bg-[#F9FAFB] opacity-80"
-                      : "border-l-[#D97706] bg-white"
+                      ? "border-l-hairline-strong bg-surface/80 opacity-80"
+                      : "border-l-gold-border bg-surface"
                   }`}
                 >
                   <div className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
                       <span
                         className={`font-display text-base font-bold tabular-nums ${
-                          finished ? "text-[#4B5563]" : "text-[#0F3D2E]"
+                          finished ? "text-muted" : "text-pitch"
                         }`}
                       >
                         <LocalShortDate isoDate={match.effectiveKickoffAt} />{" "}
                         <LocalTime isoDate={match.effectiveKickoffAt} />
                       </span>
-                      <span className="text-[#9CA3AF]">/</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-hairline-strong"
+                      >
+                        /
+                      </span>
                       <Link
                         href={`/competicoes/${match.competition.slug}`}
-                        className="font-medium hover:text-[#0F3D2E] hover:underline"
+                        className="font-medium hover:text-pitch hover:underline"
                       >
                         {match.competition.name}
                       </Link>
                       {finished && (
                         <>
-                          <span className="text-[#9CA3AF]">/</span>
-                          <span className="font-medium text-[#6B7280]">
+                          <span
+                            aria-hidden="true"
+                            className="text-hairline-strong"
+                          >
+                            /
+                          </span>
+                          <span className="font-medium text-muted">
                             {getMatchStatusLabel("finished")}
                           </span>
                         </>
                       )}
                     </div>
 
-                    <h2 className="font-display text-[22px] font-extrabold leading-[1.15] tracking-tight text-[#0B1320] sm:text-2xl">
+                    <h2 className="font-display text-2xl font-extrabold leading-[1.12] tracking-[-0.015em] text-ink">
                       <Link
                         href={`/jogos/${match.slug}`}
-                        className="hover:text-[#0F3D2E] hover:underline"
+                        className="transition-colors duration-150 hover:text-pitch"
                       >
                         <span>{match.homeTeam.name}</span>
-                        <span className="mx-1.5 font-sans text-sm font-medium text-[#9CA3AF]">
+                        <span className="mx-2 font-sans text-sm font-medium text-muted">
                           x
                         </span>
                         <span>{match.awayTeam.name}</span>
@@ -272,7 +291,7 @@ export function MarathonBoard({
                     </h2>
                   </div>
 
-                  <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                  <div className="col-start-1 min-w-0">
                     <BroadcastBadge broadcast={primaryBroadcast} />
                   </div>
 

@@ -19,7 +19,7 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Rodada na Tela — Jogos de Hoje na TV, YouTube e Disney+",
+    default: "Rodada na Tela: Jogos de Hoje na TV, YouTube e Disney+",
     template: "%s | Rodada na Tela",
   },
   description:
@@ -37,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pt-BR"
       className={`${barlowCondensed.variable} ${dmSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-white text-[#111827] font-sans flex flex-col">
+      <body className="min-h-full bg-canvas text-ink font-sans flex flex-col selection:bg-pitch selection:text-on-pitch">
         {children}
         <Analytics />
       </body>
