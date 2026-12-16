@@ -45,6 +45,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "hourly" as const,
       priority: 0.85,
     })),
+    {
+      url: `${SITE_URL}/sobre`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
+      url: `${SITE_URL}/contato`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
+      url: `${SITE_URL}/politica-de-privacidade`,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: `${SITE_URL}/termos-de-uso`,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
   ];
 
   const competitionRoutes: MetadataRoute.Sitemap = competitions.map((comp) => {

@@ -109,4 +109,6 @@ export interface AgendaDoDia {
   dateLabelPtBr: string;
   generatedAtIso: string;
   matches: Partida[];
+  hasError?: boolean;
+  dataSource?: "supabase" | "seed" | "error";
 }

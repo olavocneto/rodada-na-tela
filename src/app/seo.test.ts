@@ -36,9 +36,17 @@ describe("SEO sitemap & robots (#3)", () => {
     );
     expect(urls.some((u) => u.includes("/times/corinthians"))).toBe(true);
     expect(urls.some((u) => u.includes("/jogos/"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/sobre"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/contato"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/politica-de-privacidade"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/termos-de-uso"))).toBe(true);
     expect(urls.some((u) => u.includes("/minha-maratona"))).toBe(false);
     expect(urls.some((u) => u.includes("/admin"))).toBe(false);
-    expect(entries.every((e) => e.lastModified instanceof Date)).toBe(true);
+    expect(
+      entries
+        .filter((e) => e.lastModified !== undefined)
+        .every((e) => e.lastModified instanceof Date)
+    ).toBe(true);
   });
 
   it("builds dynamic SEO metadata with canonical URL and pt_BR Open Graph", () => {
@@ -50,6 +58,7 @@ describe("SEO sitemap & robots (#3)", () => {
 
     expect(meta.title).toBe("Jogos no YouTube — Rodada na Tela");
     expect(meta.alternates?.canonical).toBe("/jogos-no-youtube");
+    expect(meta.robots).toEqual({ index: true, follow: true });
     expect(meta.openGraph).toMatchObject({
       title: "Jogos no YouTube — Rodada na Tela",
       url: "/jogos-no-youtube",

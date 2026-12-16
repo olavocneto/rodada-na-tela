@@ -14,6 +14,10 @@ import {
   LocalTimezoneLabel,
 } from "@/components/LocalDateTime";
 import {
+  resolveScheduleEmptyState,
+  type ScheduleEmptyContext,
+} from "@/lib/domain/empty-states";
+import {
   buildTimelineSlots,
   filterMatches,
   formatBrasiliaDateLabel,
@@ -37,6 +41,8 @@ interface TodayScheduleBoardProps {
   dateLabelPtBr: string;
   generatedAtIso: string;
   lastUpdatedIso?: string;
+  hasError?: boolean;
+  emptyContext?: ScheduleEmptyContext;
   hidePlatformFilter?: boolean;
   hideCompetitionFilter?: boolean;
   isHomePage?: boolean;
@@ -62,6 +68,8 @@ export function TodayScheduleBoard({
   dateLabelPtBr,
   generatedAtIso,
   lastUpdatedIso,
+  hasError = false,
+  emptyContext,
   hidePlatformFilter = false,
   hideCompetitionFilter = false,
   isHomePage = false,
@@ -353,6 +361,33 @@ export function TodayScheduleBoard({
       platformCounts[opt.value] > 0 || selectedPlatform === opt.value
   );
 
+  const resolvedContext: ScheduleEmptyContext =
+    emptyContext ??
+    (isHomePage
+      ? "home"
+      : hideCompetitionFilter
+        ? "competition"
+        : hidePlatformFilter
+          ? "channel"
+          : "tomorrow");
+
+  const emptyState = resolveScheduleEmptyState({
+    hasError,
+    totalMatches: matches.length,
+    activeMatchesCount: activeFilteredMatches.length,
+    finishedMatchesCount: finishedFilteredMatches.length,
+    hasActiveFilters,
+    onlyMarathon,
+    context: resolvedContext,
+  });
+
+  const allActiveUnconfirmed =
+    !hasError &&
+    activeFilteredMatches.length > 0 &&
+    activeFilteredMatches.every(
+      (m) => !m.broadcasts.some((b) => b.status === "confirmed")
+    );
+
   return (
     <div className="space-y-6 pb-20 lg:pb-0">
       <AnalyticsTracker pageType="schedule" />
@@ -404,8 +439,9 @@ export function TodayScheduleBoard({
                   {dateLabelPtBr} (<LocalTimezoneLabel />)
                 </p>
                 <p className="text-xs text-muted tabular-nums">
-                  Atualizado às {formatBrasiliaTime(lastUpdatedIso ?? generatedAtIso)}{" "}
-                  (horário de Brasília)
+                  {hasError
+                    ? "Atualização indisponível no momento"
+                    : `Atualizado às ${formatBrasiliaTime(lastUpdatedIso ?? generatedAtIso)} (horário de Brasília)`}
                 </p>
               </div>
             </div>
@@ -561,48 +597,37 @@ export function TodayScheduleBoard({
 
           {/* Folha de horários em superfície branca limpa */}
           <section aria-label="Lista de partidas" className="space-y-4">
-            {timelineSlots.length === 0 ? (
-              !hasActiveFilters &&
-              matches.length > 0 &&
-              activeBaseMatches.length === 0 ? (
-                <div className="space-y-4 rounded-lg border border-hairline bg-surface p-6 sm:p-8">
+            {allActiveUnconfirmed && (
+              <p className="rounded-md border border-hairline bg-subtle px-4 py-2.5 text-sm text-muted">
+                Ainda não há transmissões confirmadas para estas partidas.
+              </p>
+            )}
+            {emptyState ? (
+              <div
+                role={emptyState.kind === "error" ? "alert" : undefined}
+                className={`space-y-4 rounded-lg border bg-surface p-6 sm:p-8 ${
+                  emptyState.kind === "error"
+                    ? "border-red-200"
+                    : "border-hairline"
+                }`}
+              >
+                <div className="space-y-1.5">
                   <p className="text-base font-semibold text-ink">
-                    {isHomePage
-                      ? "As partidas de hoje já terminaram."
-                      : "Todas as partidas desta agenda já foram encerradas."}
+                    {emptyState.title}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {isHomePage && (
-                      <Link
-                        href="/jogos-de-amanha"
-                        className="inline-flex items-center rounded-md bg-pitch px-4 py-2.5 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
-                      >
-                        Ver jogos de amanhã
-                      </Link>
-                    )}
-                    {finishedFilteredMatches.length > 0 && !showFinished && (
-                      <button
-                        type="button"
-                        onClick={() => setShowFinished(true)}
-                        className="cursor-pointer rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch"
-                      >
-                        Ver {finishedFilteredMatches.length}{" "}
-                        {finishedFilteredMatches.length === 1
-                          ? "encerrada"
-                          : "encerradas"}
-                        {isHomePage ? " de hoje" : ""}
-                      </button>
-                    )}
-                  </div>
+                  <p className="text-sm text-muted">{emptyState.description}</p>
                 </div>
-              ) : (
-                <div className="space-y-4 rounded-lg border border-hairline bg-surface p-6 sm:p-8">
-                  <p className="text-base font-semibold text-ink">
-                    {onlyMarathon
-                      ? "Você ainda não marcou nenhuma partida ativa nesta agenda."
-                      : "Nenhuma partida encontrada para os filtros selecionados."}
-                  </p>
-                  {hasActiveFilters && (
+                <div className="flex flex-wrap items-center gap-3">
+                  {emptyState.showRetry && (
+                    <button
+                      type="button"
+                      onClick={() => window.location.reload()}
+                      className="cursor-pointer rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
+                    >
+                      Tentar novamente
+                    </button>
+                  )}
+                  {emptyState.showClearFilters && (
                     <button
                       type="button"
                       onClick={resetFilters}
@@ -611,8 +636,29 @@ export function TodayScheduleBoard({
                       Limpar filtros
                     </button>
                   )}
+                  {emptyState.showFinishedToggle && !showFinished && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFinished(true)}
+                      className="cursor-pointer rounded-md border border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch"
+                    >
+                      Ver {finishedFilteredMatches.length}{" "}
+                      {finishedFilteredMatches.length === 1
+                        ? "encerrada"
+                        : "encerradas"}
+                    </button>
+                  )}
+                  {emptyState.relatedLinks.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className="inline-flex items-center rounded-md border border-hairline bg-subtle px-4 py-2 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
                 </div>
-              )
+              </div>
             ) : (
               <ol className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-surface">
                 {timelineSlots.map((slot) => (
@@ -647,7 +693,13 @@ export function TodayScheduleBoard({
                       {slot.matches.map((match) => {
                         const isMarked = markedSet.has(match.id);
                         const isSaving = Boolean(pendingIds[match.id]);
-                        const isLive = match.effectiveStatus === "live";
+                        const effectiveStatus = getEffectiveMatchStatus(
+                          match,
+                          referenceDate
+                        );
+                        const isLive = effectiveStatus === "live";
+                        const isPostponed = effectiveStatus === "postponed";
+                        const isCancelled = effectiveStatus === "cancelled";
 
                         return (
                           <article
@@ -676,12 +728,14 @@ export function TodayScheduleBoard({
                                   className={
                                     isLive
                                       ? "font-semibold text-[#B91C1C]"
-                                      : "text-muted"
+                                      : isPostponed
+                                        ? "inline-flex items-center rounded border border-gold-border bg-gold-bg px-1.5 py-0.5 text-xs font-semibold text-gold-ink"
+                                        : isCancelled
+                                          ? "inline-flex items-center rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-800"
+                                          : "text-muted"
                                   }
                                 >
-                                  {getMatchStatusLabel(
-                                    getEffectiveMatchStatus(match, referenceDate)
-                                  )}
+                                  {getMatchStatusLabel(effectiveStatus)}
                                 </span>
                               </div>
 

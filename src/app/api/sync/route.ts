@@ -1,5 +1,5 @@
-import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
+import { invalidateScheduleCaches } from "@/lib/admin/cache";
 import { fetchApiFootballFixturesByDate } from "@/lib/sync/api-football";
 import {
   createCachedFixturesFetcher,
@@ -39,9 +39,7 @@ export async function POST(request: Request) {
   });
 
   if (result.status === "succeeded") {
-    revalidatePath("/");
-    revalidatePath("/jogos-de-amanha");
-    revalidatePath("/jogos-do-fim-de-semana");
+    invalidateScheduleCaches();
   }
 
   return NextResponse.json(result, {

@@ -230,15 +230,30 @@ export async function getScheduleForDate(
       .lt("effective_kickoff_at", endUtc)
       .order("effective_kickoff_at", { ascending: true });
 
-    if (!error && data) {
-      const rows = data as unknown as SupabaseFixtureRow[];
+    if (error) {
+      console.error(
+        `[repository] Erro ao carregar agenda para ${dateKeyBrt}:`,
+        error.message
+      );
       return {
         dateKeyBrt,
         dateLabelPtBr,
         generatedAtIso: now.toISOString(),
-        matches: rows.map(mapSupabaseFixture).filter(isMatchVisibleOnPublicSchedule),
+        matches: [],
+        hasError: true,
+        dataSource: "error",
       };
     }
+
+    const rows = (data ?? []) as unknown as SupabaseFixtureRow[];
+    return {
+      dateKeyBrt,
+      dateLabelPtBr,
+      generatedAtIso: now.toISOString(),
+      matches: rows.map(mapSupabaseFixture).filter(isMatchVisibleOnPublicSchedule),
+      hasError: false,
+      dataSource: "supabase",
+    };
   }
 
   return {
@@ -248,6 +263,8 @@ export async function getScheduleForDate(
     matches: createSeedMatchesForDate(dateKeyBrt).filter(
       isMatchVisibleOnPublicSchedule
     ),
+    hasError: false,
+    dataSource: "seed",
   };
 }
 
@@ -261,15 +278,22 @@ export async function getTodaySchedule(
   return getScheduleForDate(getBrasiliaDateKey(now), now);
 }
 
+export interface ScheduleWindowResult {
+  matches: Partida[];
+  hasError: boolean;
+  dataSource: "supabase" | "seed" | "error";
+}
+
 /**
- * Loads matches across a relative Brasília day window [today - daysBack, today + daysForward).
+ * Loads matches across a relative Brasília day window [today - daysBack, today + daysForward),
+ * returning error state when Supabase is configured but fails.
  */
-export async function getScheduleWindow(
+export async function getScheduleWindowResult(
   daysBack: number = 0,
   daysForward: number = 7,
   now: Date = new Date(),
   options?: { includeNoBrazilBroadcast?: boolean }
-): Promise<Partida[]> {
+): Promise<ScheduleWindowResult> {
   const todayKey = getBrasiliaDateKey(now);
   const startDateKey = addDaysToBrasiliaDateKey(todayKey, -daysBack);
   const endDateKey = addDaysToBrasiliaDateKey(todayKey, daysForward);
@@ -286,13 +310,23 @@ export async function getScheduleWindow(
       .lt("effective_kickoff_at", endUtc)
       .order("effective_kickoff_at", { ascending: true });
 
-    if (!error && data) {
-      const rows = data as unknown as SupabaseFixtureRow[];
-      const mapped = rows.map(mapSupabaseFixture);
-      return includeHidden
-        ? mapped
-        : mapped.filter(isMatchVisibleOnPublicSchedule);
+    if (error) {
+      console.error(
+        `[repository] Erro ao carregar janela de agenda (${startDateKey}..${endDateKey}):`,
+        error.message
+      );
+      return { matches: [], hasError: true, dataSource: "error" };
     }
+
+    const rows = (data ?? []) as unknown as SupabaseFixtureRow[];
+    const mapped = rows.map(mapSupabaseFixture);
+    return {
+      matches: includeHidden
+        ? mapped
+        : mapped.filter(isMatchVisibleOnPublicSchedule),
+      hasError: false,
+      dataSource: "supabase",
+    };
   }
 
   const allMatches: Partida[] = [];
@@ -303,7 +337,35 @@ export async function getScheduleWindow(
       ...(includeHidden ? seed : seed.filter(isMatchVisibleOnPublicSchedule))
     );
   }
-  return sortMatchesByKickoff(allMatches);
+  return {
+    matches: sortMatchesByKickoff(allMatches),
+    hasError: false,
+    dataSource: "seed",
+  };
+}
+
+/**
+ * Loads matches across a relative Brasília day window [today - daysBack, today + daysForward).
+ */
+export async function getScheduleWindow(
+  daysBack: number = 0,
+  daysForward: number = 7,
+  now: Date = new Date(),
+  options?: { includeNoBrazilBroadcast?: boolean }
+): Promise<Partida[]> {
+  const result = await getScheduleWindowResult(daysBack, daysForward, now, options);
+  return result.matches;
+}
+
+/**
+ * Loads upcoming matches with explicit error status for public schedule pages.
+ */
+export async function getUpcomingScheduleResult(
+  days: number = 7,
+  now: Date = new Date(),
+  options?: { includeNoBrazilBroadcast?: boolean }
+): Promise<ScheduleWindowResult> {
+  return getScheduleWindowResult(0, days, now, options);
 }
 
 /**

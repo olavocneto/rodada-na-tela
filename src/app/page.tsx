@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { HomeEditorialSection } from "@/components/HomeEditorialSection";
 import { SiteShell } from "@/components/SiteShell";
 import { TodayScheduleBoard } from "@/components/TodayScheduleBoard";
-import { getTodaySchedule } from "@/lib/data/repository";
+import { getScheduleForDate } from "@/lib/data/repository";
 import {
   buildWebSiteJsonLd,
+  getBrasiliaDateKey,
   getLatestDataTimestampIso,
 } from "@/lib/domain/schedule";
 import { buildPublicMetadata, SITE_URL } from "@/lib/seo/metadata";
 
-async function getCachedTodaySchedule() {
+async function getCachedTodaySchedule(dateKeyBrt: string) {
   "use cache";
+  cacheTag("schedule", `schedule:${dateKeyBrt}`);
   cacheLife("minutes");
-  const schedule = await getTodaySchedule();
+  const schedule = await getScheduleForDate(dateKeyBrt);
   return {
     ...schedule,
     lastUpdatedIso: getLatestDataTimestampIso(
@@ -23,7 +28,9 @@ async function getCachedTodaySchedule() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const schedule = await getCachedTodaySchedule();
+  await connection();
+  const dateKeyBrt = getBrasiliaDateKey(new Date());
+  const schedule = await getCachedTodaySchedule(dateKeyBrt);
   return buildPublicMetadata({
     title: `Jogos de Hoje (${schedule.dateLabelPtBr}): Onde Assistir Ao Vivo e Horários`,
     description: `Confira ${schedule.matches.length} partidas de hoje em horário de Brasília, descubra onde assistir oficialmente no Brasil (TV aberta, fechada, PPV e streaming) e monte sua maratona.`,
@@ -31,8 +38,32 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+async function HomeScheduleContent() {
+  await connection();
+  const dateKeyBrt = getBrasiliaDateKey(new Date());
+  const schedule = await getCachedTodaySchedule(dateKeyBrt);
+
+  return (
+    <>
+      <TodayScheduleBoard
+        matches={schedule.matches}
+        dateLabelPtBr={schedule.dateLabelPtBr}
+        generatedAtIso={schedule.generatedAtIso}
+        lastUpdatedIso={schedule.lastUpdatedIso}
+        hasError={schedule.hasError}
+        isHomePage
+      />
+      {!schedule.hasError && (
+        <HomeEditorialSection
+          matches={schedule.matches}
+          dateLabelPtBr={schedule.dateLabelPtBr}
+        />
+      )}
+    </>
+  );
+}
+
 export default async function HomePage() {
-  const schedule = await getCachedTodaySchedule();
   const jsonLd = buildWebSiteJsonLd(SITE_URL);
 
   return (
@@ -55,13 +86,15 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <TodayScheduleBoard
-        matches={schedule.matches}
-        dateLabelPtBr={schedule.dateLabelPtBr}
-        generatedAtIso={schedule.generatedAtIso}
-        lastUpdatedIso={schedule.lastUpdatedIso}
-        isHomePage
-      />
+      <Suspense
+        fallback={
+          <div className="rounded-lg border border-hairline bg-surface p-6 text-sm text-muted">
+            Carregando programação de hoje...
+          </div>
+        }
+      >
+        <HomeScheduleContent />
+      </Suspense>
     </SiteShell>
   );
 }

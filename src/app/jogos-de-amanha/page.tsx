@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { SiteShell } from "@/components/SiteShell";
 import { TodayScheduleBoard } from "@/components/TodayScheduleBoard";
 import { getScheduleForDate } from "@/lib/data/repository";
@@ -10,11 +12,11 @@ import {
 } from "@/lib/domain/schedule";
 import { buildPublicMetadata, SITE_URL } from "@/lib/seo/metadata";
 
-async function getCachedTomorrowSchedule() {
+async function getCachedTomorrowSchedule(tomorrowKeyBrt: string) {
   "use cache";
+  cacheTag("schedule", `schedule:${tomorrowKeyBrt}`);
   cacheLife("minutes");
-  const now = new Date();
-  const schedule = await getScheduleForDate(getTomorrowDateKey(now), now);
+  const schedule = await getScheduleForDate(tomorrowKeyBrt);
   return {
     ...schedule,
     lastUpdatedIso: getLatestDataTimestampIso(
@@ -25,7 +27,9 @@ async function getCachedTomorrowSchedule() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const schedule = await getCachedTomorrowSchedule();
+  await connection();
+  const tomorrowKeyBrt = getTomorrowDateKey(new Date());
+  const schedule = await getCachedTomorrowSchedule(tomorrowKeyBrt);
   return buildPublicMetadata({
     title: `Jogos de Amanhã (${schedule.dateLabelPtBr}): Onde Assistir Ao Vivo`,
     description: `Veja ${schedule.matches.length} partidas de amanhã em horário de Brasília com transmissão oficial confirmada no Brasil.`,
@@ -33,8 +37,23 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+async function TomorrowScheduleContent() {
+  await connection();
+  const tomorrowKeyBrt = getTomorrowDateKey(new Date());
+  const schedule = await getCachedTomorrowSchedule(tomorrowKeyBrt);
+
+  return (
+    <TodayScheduleBoard
+      matches={schedule.matches}
+      dateLabelPtBr={schedule.dateLabelPtBr}
+      generatedAtIso={schedule.generatedAtIso}
+      lastUpdatedIso={schedule.lastUpdatedIso}
+      hasError={schedule.hasError}
+    />
+  );
+}
+
 export default async function TomorrowPage() {
-  const schedule = await getCachedTomorrowSchedule();
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(
     [
       { name: "Início", path: "/" },
@@ -52,7 +71,7 @@ export default async function TomorrowPage() {
             Jogos de Amanhã
           </h1>
           <p className="max-w-xl text-base text-muted">
-            Planeje sua maratona de amanhã ({schedule.dateLabelPtBr}).
+            Planeje sua maratona de amanhã em horário de Brasília.
           </p>
         </div>
       }
@@ -62,12 +81,15 @@ export default async function TomorrowPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      <TodayScheduleBoard
-        matches={schedule.matches}
-        dateLabelPtBr={schedule.dateLabelPtBr}
-        generatedAtIso={schedule.generatedAtIso}
-        lastUpdatedIso={schedule.lastUpdatedIso}
-      />
+      <Suspense
+        fallback={
+          <div className="rounded-lg border border-hairline bg-surface p-6 text-sm text-muted">
+            Carregando programação de amanhã...
+          </div>
+        }
+      >
+        <TomorrowScheduleContent />
+      </Suspense>
     </SiteShell>
   );
 }
