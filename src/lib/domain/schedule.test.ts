@@ -322,4 +322,27 @@ describe("Date windows & schedule filters (#3)", () => {
       )
     ).toBe(true);
   });
+
+  it("handles day, month, and year rollovers accurately in America/Sao_Paulo", () => {
+    // 23:59 BRT on Dec 31, 2026 = 02:59 UTC on Jan 1, 2027
+    const beforeMidnightBrt = new Date("2027-01-01T02:59:00.000Z");
+    // 00:01 BRT on Jan 1, 2027 = 03:01 UTC on Jan 1, 2027
+    const afterMidnightBrt = new Date("2027-01-01T03:01:00.000Z");
+
+    expect(getBrasiliaDateKey(beforeMidnightBrt)).toBe("2026-12-31");
+    expect(getBrasiliaDateKey(afterMidnightBrt)).toBe("2027-01-01");
+
+    // Month rollover: Jan 31 23:30 BRT -> Feb 1 00:00 BRT
+    const endOfMonthBrt = new Date("2026-02-01T02:30:00.000Z");
+    const startOfNextMonthBrt = new Date("2026-02-01T03:00:00.000Z");
+    expect(getBrasiliaDateKey(endOfMonthBrt)).toBe("2026-01-31");
+    expect(getBrasiliaDateKey(startOfNextMonthBrt)).toBe("2026-02-01");
+
+    // Matches from Dec 31 do not leak into Jan 1 filter
+    const dec31Matches = createSeedMatchesForDate("2026-12-31");
+    const jan1Filtered = filterMatches(dec31Matches, {
+      dateKey: getBrasiliaDateKey(afterMidnightBrt),
+    });
+    expect(jan1Filtered).toHaveLength(0);
+  });
 });

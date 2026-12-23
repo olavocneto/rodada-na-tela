@@ -58,7 +58,8 @@ export interface SyncStoreAdapter {
     }
   ) => Promise<void>;
   getLatestPayloadSnapshot?: (
-    dateKey: string
+    dateKey: string,
+    maxAgeMinutes?: number
   ) => Promise<ApiFootballRawFixture[] | null>;
   savePayloadSnapshot?: (params: {
     dateKey: string;

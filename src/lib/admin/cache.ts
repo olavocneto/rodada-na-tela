@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { CHANNELS } from "../domain/channels";
 
 export function invalidateScheduleCaches(params?: {
@@ -6,6 +6,7 @@ export function invalidateScheduleCaches(params?: {
   matchSlug?: string | null;
   teamSlugs?: string[];
 }) {
+  revalidateTag("schedule", { expire: 0 });
   revalidatePath("/");
   revalidatePath("/jogos-de-amanha");
   revalidatePath("/jogos-do-fim-de-semana");

@@ -1,5 +1,5 @@
-import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
+import { invalidateScheduleCaches } from "@/lib/admin/cache";
 import { executeConfiguredBroadcastsSync } from "@/lib/sync/supabase-broadcast-store";
 
 export async function POST(request: Request) {
@@ -21,11 +21,7 @@ export async function POST(request: Request) {
   }
 
   if (execution.result.status === "succeeded") {
-    revalidatePath("/");
-    revalidatePath("/jogos-de-amanha");
-    revalidatePath("/jogos-do-fim-de-semana");
-    revalidatePath("/jogos-no-youtube");
-    revalidatePath("/jogos-na-disney-plus");
+    invalidateScheduleCaches();
   }
 
   return NextResponse.json(execution.result, {

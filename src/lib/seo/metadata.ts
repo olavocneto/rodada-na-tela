@@ -42,27 +42,31 @@ export function resolveSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
 export const SITE_URL = resolveSiteUrl();
 
 export function buildPublicMetadata(params: {
-  title: string;
+  title: string | { absolute: string };
   description: string;
   canonicalPath: string;
   noIndex?: boolean;
 }): Metadata {
+  const resolvedTitle =
+    typeof params.title === "string" ? params.title : params.title.absolute;
+
   return {
     title: params.title,
     description: params.description,
     alternates: {
       canonical: params.canonicalPath,
     },
-    ...(params.noIndex
+    robots: params.noIndex
       ? {
-          robots: {
-            index: false,
-            follow: true,
-          },
+          index: false,
+          follow: true,
         }
-      : {}),
+      : {
+          index: true,
+          follow: true,
+        },
     openGraph: {
-      title: params.title,
+      title: resolvedTitle,
       description: params.description,
       url: params.canonicalPath,
       type: "website",

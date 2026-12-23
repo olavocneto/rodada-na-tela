@@ -250,6 +250,42 @@ export function SiteShell({
             </ul>
           </nav>
         </div>
+
+        <div className="mx-auto mt-8 flex max-w-6xl flex-col gap-3 border-t border-hairline px-4 pt-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>
+            © 2026 Rodada na Tela — Guia informativo de programação esportiva no
+            Brasil.
+          </p>
+          <nav
+            aria-label="Links institucionais"
+            className="flex flex-wrap items-center gap-4"
+          >
+            <Link
+              href="/sobre"
+              className="transition-colors duration-150 hover:text-pitch"
+            >
+              Sobre
+            </Link>
+            <Link
+              href="/contato"
+              className="transition-colors duration-150 hover:text-pitch"
+            >
+              Contato
+            </Link>
+            <Link
+              href="/politica-de-privacidade"
+              className="transition-colors duration-150 hover:text-pitch"
+            >
+              Política de Privacidade
+            </Link>
+            <Link
+              href="/termos-de-uso"
+              className="transition-colors duration-150 hover:text-pitch"
+            >
+              Termos de Uso
+            </Link>
+          </nav>
+        </div>
       </footer>
     </>
   );

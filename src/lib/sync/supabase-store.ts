@@ -189,15 +189,22 @@ export function createSupabaseSyncStore(): SyncStoreAdapter {
         .eq("id", runId);
     },
 
-    async getLatestPayloadSnapshot(dateKey) {
+    async getLatestPayloadSnapshot(dateKey, maxAgeMinutes = 30) {
       const { data, error } = await supabase
         .from("sync_payload_snapshots")
-        .select("payload")
+        .select("payload, fetched_at")
         .eq("date_key", dateKey)
         .order("fetched_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error || !data) return null;
+      const fetchedAtMs = new Date(data.fetched_at as string).getTime();
+      if (
+        !Number.isFinite(fetchedAtMs) ||
+        Date.now() - fetchedAtMs > maxAgeMinutes * 60_000
+      ) {
+        return null;
+      }
       return data.payload as unknown as import("./api-football").ApiFootballRawFixture[];
     },
 
