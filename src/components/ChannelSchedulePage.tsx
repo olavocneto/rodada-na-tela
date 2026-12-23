@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain/channels";
 import {
   buildBreadcrumbJsonLd,
+  buildSportsEventJsonLd,
   getLatestDataTimestampIso,
 } from "@/lib/domain/schedule";
 import { buildPublicMetadata, SITE_URL } from "@/lib/seo/metadata";
@@ -59,6 +60,15 @@ export async function ChannelSchedulePage({
     ],
     SITE_URL
   );
+  const sportsEventJsonLd = buildSportsEventJsonLd(
+    schedule.matches,
+    SITE_URL,
+    `${channel.h1} — Rodada na Tela`
+  );
+  const matchCountSummary =
+    schedule.matches.length === 1
+      ? `1 partida confirmada em ${channel.name} nos próximos 7 dias`
+      : `${schedule.matches.length} partidas confirmadas em ${channel.name} nos próximos 7 dias`;
 
   return (
     <SiteShell
@@ -68,13 +78,21 @@ export async function ChannelSchedulePage({
           <h1 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-extrabold leading-[0.95] tracking-[-0.03em] text-ink">
             {channel.h1}
           </h1>
-          <p className="max-w-xl text-base text-muted">{channel.subtitle}</p>
+          <p className="max-w-xl text-base text-muted">
+            {schedule.matches.length > 0
+              ? `${matchCountSummary} (horário de Brasília). ${channel.subtitle}`
+              : channel.subtitle}
+          </p>
         </div>
       }
     >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(sportsEventJsonLd) }}
       />
 
       <TodayScheduleBoard

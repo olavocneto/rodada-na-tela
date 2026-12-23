@@ -629,6 +629,22 @@ export function buildWebSiteJsonLd(siteUrl: string) {
 }
 
 /**
+ * Builds schema.org Organization JSON-LD for entity recognition.
+ */
+export function buildOrganizationJsonLd(siteUrl: string) {
+  const baseUrl = siteUrl.replace(/\/$/, "");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization" as const,
+    name: "Rodada na Tela",
+    url: `${baseUrl}/`,
+    logo: `${baseUrl}/icon-512.png`,
+    description:
+      "Agenda brasileira de futebol em horário de Brasília com informações oficiais de onde assistir cada partida ao vivo no Brasil.",
+  };
+}
+
+/**
  * Builds schema.org BreadcrumbList JSON-LD for internal pages.
  */
 export function buildBreadcrumbJsonLd(

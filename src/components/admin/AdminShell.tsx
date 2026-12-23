@@ -10,6 +10,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin/partidas", label: "Partidas", exact: false },
   { href: "/admin/competicoes", label: "Competições", exact: false },
   { href: "/admin/sincronizacao", label: "Sincronização", exact: false },
+  { href: "/admin/instagram", label: "Instagram", exact: false },
 ] as const;
 
 export function AdminShell({

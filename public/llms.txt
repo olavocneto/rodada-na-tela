@@ -1,0 +1,32 @@
+# Rodada na Tela
+
+> Agenda brasileira de futebol em horário de Brasília (BRT, UTC-3). Mostra onde assistir partidas ao vivo oficialmente no Brasil — TV aberta, TV fechada, pay-per-view e streaming.
+
+- Idioma: Português (Brasil) (`pt-BR`)
+- Fuso horário padrão: Horário de Brasília (`America/Sao_Paulo`, UTC-3)
+- Atualização: contínua ao longo do dia (partidas, horários e canais confirmados)
+- Site: https://www.rodadanatela.com.br/
+- Sitemap: https://www.rodadanatela.com.br/sitemap.xml
+
+## Agendas principais
+
+- [Jogos de Hoje](https://www.rodadanatela.com.br/): Partidas do dia em horário de Brasília com canais oficiais confirmados.
+- [Jogos de Amanhã](https://www.rodadanatela.com.br/jogos-de-amanha): Agenda completa das partidas de amanhã.
+- [Jogos do Fim de Semana](https://www.rodadanatela.com.br/jogos-do-fim-de-semana): Programação de sábado e domingo.
+
+## Onde assistir por canal
+
+- [Jogos na CazéTV](https://www.rodadanatela.com.br/jogos-na-cazetv): Transmissões ao vivo e gratuitas na CazéTV.
+- [Jogos na Globo](https://www.rodadanatela.com.br/jogos-na-globo): Futebol ao vivo na TV Globo (TV aberta gratuita).
+- [Jogos no SporTV](https://www.rodadanatela.com.br/jogos-no-sportv): Programação de SporTV, SporTV 2 e SporTV 3.
+- [Jogos no Premiere](https://www.rodadanatela.com.br/jogos-no-premiere): Agenda pay-per-view do Premiere.
+- [Jogos no Prime Video](https://www.rodadanatela.com.br/jogos-no-prime-video): Partidas ao vivo no Amazon Prime Video.
+- [Jogos na ESPN](https://www.rodadanatela.com.br/jogos-na-espn): Programação de futebol nos canais ESPN.
+- [Jogos na Disney+](https://www.rodadanatela.com.br/jogos-na-disney-plus): Futebol ao vivo via streaming na Disney+.
+- [Jogos no YouTube](https://www.rodadanatela.com.br/jogos-no-youtube): Transmissões oficiais gratuitas no YouTube.
+
+## Páginas dinâmicas
+
+- `/competicoes/[slug]`: Próximos jogos e transmissões por campeonato.
+- `/times/[slug]`: Próximos jogos e transmissões por clube.
+- `/jogos/[slug]`: Ficha individual da partida com horário em Brasília, competição e onde assistir.

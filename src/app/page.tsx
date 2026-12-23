@@ -4,6 +4,7 @@ import { SiteShell } from "@/components/SiteShell";
 import { TodayScheduleBoard } from "@/components/TodayScheduleBoard";
 import { getTodaySchedule } from "@/lib/data/repository";
 import {
+  buildOrganizationJsonLd,
   buildWebSiteJsonLd,
   getLatestDataTimestampIso,
 } from "@/lib/domain/schedule";
@@ -33,7 +34,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const schedule = await getCachedTodaySchedule();
-  const jsonLd = buildWebSiteJsonLd(SITE_URL);
+  const webSiteJsonLd = buildWebSiteJsonLd(SITE_URL);
+  const organizationJsonLd = buildOrganizationJsonLd(SITE_URL);
+  const matchCountLabel =
+    schedule.matches.length === 1
+      ? "1 partida programada"
+      : `${schedule.matches.length} partidas programadas`;
 
   return (
     <SiteShell
@@ -44,15 +50,20 @@ export default async function HomePage() {
             Jogos de Hoje
           </h1>
           <p className="max-w-xl text-base text-muted">
-            Descubra onde assistir cada partida ao vivo no Brasil e monte sua
-            maratona em horário de Brasília.
+            Hoje ({schedule.dateLabelPtBr}) há {matchCountLabel} no Brasil em
+            horário de Brasília, com transmissão em TV aberta, fechada, PPV e
+            streaming.
           </p>
         </div>
       }
     >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
       />
 
       <TodayScheduleBoard
