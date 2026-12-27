@@ -4,15 +4,15 @@ import robots from "./robots";
 import sitemap from "./sitemap";
 
 describe("SEO sitemap & robots (#3)", () => {
-  it("excludes /minha-maratona and /admin in robots.txt", () => {
+  it("excludes /admin in robots.txt and keeps /minha-maratona crawlable for noindex", () => {
     const config = robots();
     const rules = Array.isArray(config.rules) ? config.rules : [config.rules];
     const disallowed = rules.flatMap((r) =>
       Array.isArray(r.disallow) ? r.disallow : r.disallow ? [r.disallow] : []
     );
 
-    expect(disallowed).toContain("/minha-maratona");
     expect(disallowed).toContain("/admin");
+    expect(disallowed).not.toContain("/minha-maratona");
     expect(config.sitemap).toMatch(/sitemap\.xml$/);
   });
 
