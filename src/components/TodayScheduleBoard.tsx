@@ -389,7 +389,7 @@ export function TodayScheduleBoard({
     );
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
+    <div className="space-y-6 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
       <AnalyticsTracker pageType="schedule" />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
@@ -402,7 +402,7 @@ export function TodayScheduleBoard({
               <div
                 role="tablist"
                 aria-label="Visualização rápida da agenda"
-                className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-hairline bg-subtle p-1"
+                className="inline-flex max-w-full items-center overflow-x-auto overscroll-x-contain rounded-lg border border-hairline bg-subtle p-1"
               >
                 {quickTabs.map((tab) => {
                   const active = activeQuickView === tab.id;
@@ -413,7 +413,7 @@ export function TodayScheduleBoard({
                       role="tab"
                       aria-selected={active}
                       onClick={() => selectQuickView(tab.id)}
-                      className={`shrink-0 cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 ${
+                      className={`shrink-0 cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-[color,background-color,transform] duration-100 ease-out active:scale-[0.97] ${
                         active
                           ? "bg-surface text-pitch shadow-xs"
                           : "text-muted hover:text-ink"
@@ -461,6 +461,9 @@ export function TodayScheduleBoard({
                   </svg>
                   <input
                     type="search"
+                    enterKeyHint="search"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     value={teamQuery}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -481,7 +484,7 @@ export function TodayScheduleBoard({
                   type="button"
                   onClick={() => setMobileFiltersOpen((v) => !v)}
                   aria-expanded={mobileFiltersOpen}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-colors duration-150 sm:hidden ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-[color,background-color,border-color,transform] duration-100 ease-out active:scale-[0.97] sm:hidden ${
                     mobileFiltersOpen || extraSelectCount > 0
                       ? "border-pitch bg-pitch text-on-pitch"
                       : "border-hairline bg-surface text-ink"
@@ -1008,7 +1011,7 @@ export function TodayScheduleBoard({
 
       {/* Barra fixa no mobile quando houver partidas marcadas */}
       {markedIds.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/14 bg-pitch px-4 py-3 text-on-pitch shadow-lg lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/14 bg-pitch px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] text-on-pitch shadow-lg lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <p className="text-sm font-semibold text-on-pitch tabular-nums">
               {markedIds.length}{" "}
@@ -1018,7 +1021,7 @@ export function TodayScheduleBoard({
             </p>
             <Link
               href="/minha-maratona"
-              className="rounded-md bg-gold px-4 py-2 text-sm font-bold text-ink"
+              className="rounded-md bg-gold px-4 py-2 text-sm font-bold text-ink transition-transform duration-100 ease-out active:scale-[0.97]"
             >
               Ver sequência
             </Link>

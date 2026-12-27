@@ -38,7 +38,7 @@ export function MarkMatchButton({
       onClick={onClick}
       disabled={isSaving}
       aria-pressed={isMarked}
-      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch disabled:opacity-60 ${paddingClass} ${colorClass}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold transition-[color,background-color,border-color,transform] duration-100 ease-out active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch disabled:opacity-60 ${paddingClass} ${colorClass}`}
     >
       {isMarked ? (
         <svg

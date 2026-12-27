@@ -105,12 +105,12 @@ export function MarathonStoryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="story-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1rem+env(safe-area-inset-bottom,0px))] backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-entrance flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-2xl">
+      <div className="animate-entrance flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
           <div>
             <h2
@@ -127,13 +127,13 @@ export function MarathonStoryModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar pré-visualização"
-            className="cursor-pointer rounded-md p-2 text-sm font-semibold text-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+            className="cursor-pointer rounded-md p-2 text-sm font-semibold text-muted transition-[color,background-color,transform] duration-100 ease-out hover:bg-subtle hover:text-ink active:scale-[0.95]"
           >
             ✕
           </button>
         </div>
 
-        <div className="flex flex-1 items-center justify-center overflow-y-auto bg-subtle p-5">
+        <div className="flex flex-1 items-center justify-center overflow-y-auto overscroll-contain bg-subtle p-5">
           {error ? (
             <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
               {error}
@@ -147,7 +147,7 @@ export function MarathonStoryModal({
             <img
               src={previewUrl}
               alt={`Pré-visualização do Story: ${title}`}
-              className="max-h-[58vh] w-auto rounded-lg border border-hairline-strong shadow-md"
+              className="max-h-[58dvh] w-auto rounded-lg border border-hairline-strong shadow-md"
             />
           )}
         </div>
@@ -157,7 +157,7 @@ export function MarathonStoryModal({
             type="button"
             onClick={handleDownload}
             disabled={!previewUrl}
-            className="cursor-pointer rounded-md border border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch disabled:opacity-50"
+            className="cursor-pointer rounded-md border border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink transition-[color,background-color,border-color,transform] duration-100 ease-out hover:border-pitch hover:text-pitch active:scale-[0.97] disabled:opacity-50"
           >
             Baixar PNG
           </button>
@@ -167,7 +167,7 @@ export function MarathonStoryModal({
               type="button"
               onClick={handleShare}
               disabled={!blob || sharing}
-              className="cursor-pointer rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover disabled:opacity-50"
+              className="cursor-pointer rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-[background-color,transform] duration-100 ease-out hover:bg-pitch-hover active:scale-[0.97] disabled:opacity-50"
             >
               {sharing ? "Abrindo..." : "Compartilhar"}
             </button>

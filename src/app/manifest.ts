@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Agenda brasileira de futebol em horário de Brasília com transmissões oficiais no YouTube aberto e Disney+.",
     start_url: "/",
     display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#10b981",
+    background_color: "#f4f6f5",
+    theme_color: "#082e22",
     lang: "pt-BR",
     icons: [
       {

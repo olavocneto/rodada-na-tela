@@ -32,7 +32,7 @@ export function SiteShell({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-pitch text-on-pitch">
+      <header className="sticky top-0 z-30 bg-pitch pt-[env(safe-area-inset-top)] text-on-pitch">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
             <Link
               href="/"
@@ -104,7 +104,7 @@ export function SiteShell({
 
             <Link
               href="/minha-maratona"
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:gap-2 sm:px-3.5 ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition-[color,background-color,transform] duration-100 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:gap-2 sm:px-3.5 ${
                 isMarathon
                   ? "bg-gold text-ink"
                   : "bg-white/12 text-on-pitch hover:bg-white/20"
@@ -129,7 +129,7 @@ export function SiteShell({
 
           <nav
             aria-label="Navegação principal móvel"
-            className="flex items-center gap-5 overflow-x-auto border-t border-white/10 px-4 py-2.5 md:hidden"
+            className="flex items-center gap-5 overflow-x-auto overscroll-x-contain border-t border-white/10 px-4 py-2.5 md:hidden"
           >
             {NAV_LINKS.map((item) => {
               const isActive = activePath === item.href;
@@ -137,7 +137,7 @@ export function SiteShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`shrink-0 text-sm font-medium transition-colors duration-150 ${
+                  className={`shrink-0 text-sm font-medium transition-colors duration-100 active:opacity-75 ${
                     isActive
                       ? "font-semibold text-gold"
                       : "text-on-pitch-muted hover:text-on-pitch"

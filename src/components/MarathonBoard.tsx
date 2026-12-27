@@ -72,7 +72,7 @@ export function MarathonBoard({
         <div
           role="tablist"
           aria-label="Período da maratona"
-          className="inline-flex rounded-lg border border-hairline bg-subtle p-1"
+          className="inline-flex max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-hairline bg-subtle p-1"
         >
           {(
             [
@@ -89,7 +89,7 @@ export function MarathonBoard({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setMode(tab.id)}
-                className={`cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150 ${
+                className={`shrink-0 cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-[color,background-color,transform] duration-100 ease-out active:scale-[0.97] ${
                   active
                     ? "bg-surface text-pitch shadow-xs"
                     : "text-muted hover:text-ink"
@@ -113,7 +113,7 @@ export function MarathonBoard({
             <button
               type="button"
               onClick={() => setIsStoryModalOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-colors duration-150 hover:bg-pitch-hover"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-pitch px-4 py-2 text-sm font-semibold text-on-pitch transition-[background-color,transform] duration-100 ease-out hover:bg-pitch-hover active:scale-[0.97]"
             >
               <svg
                 aria-hidden="true"

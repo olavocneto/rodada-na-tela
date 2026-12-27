@@ -39,7 +39,7 @@ export function ShareMatchButton({
     <button
       type="button"
       onClick={handleShare}
-      className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-pitch hover:text-pitch"
+      className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-[color,background-color,border-color,transform] duration-100 ease-out hover:border-pitch hover:text-pitch active:scale-[0.97]"
     >
       <svg
         aria-hidden="true"

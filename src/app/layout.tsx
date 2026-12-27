@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, DM_Sans } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SITE_URL } from "@/lib/seo/metadata";
@@ -16,6 +16,17 @@ const dmSans = DM_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#082e22" },
+    { media: "(prefers-color-scheme: dark)", color: "#082e22" },
+  ],
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
@@ -24,6 +35,11 @@ export const metadata: Metadata = {
   },
   description:
     "Agenda brasileira de futebol em horário de Brasília. Descubra qual partida assistir hoje no YouTube aberto ou Disney+, monte sua maratona e receba lembretes antes do início.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Rodada na Tela",
+  },
   openGraph: {
     type: "website",
     locale: "pt_BR",
